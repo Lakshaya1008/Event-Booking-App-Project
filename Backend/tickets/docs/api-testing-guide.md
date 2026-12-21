@@ -200,7 +200,7 @@ curl.exe -X GET "http://localhost:8081/api/v1/admin/roles" -H "Authorization: Be
   - Health/info/metrics endpoints listed in `SecurityConfig`
 - All other API endpoints: authenticated JWT required.
 
-### 5.2 ApprovalGateFilter behavior
+### 5.2 UserAccessFilter behavior
 
 Authenticated users are blocked if local approval status is not approved:
 - `PENDING` -> 403 with error `APPROVAL_PENDING`

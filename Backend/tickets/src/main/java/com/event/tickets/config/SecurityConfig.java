@@ -3,6 +3,7 @@ package com.event.tickets.config;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -71,6 +72,10 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/metrics", "/actuator/metrics/**").hasRole("ADMIN")
                         .requestMatchers("/actuator/**").denyAll()
                         .requestMatchers("/api/v1/auth/register").permitAll()
+                        // Published events are public: anyone may browse them before logging in.
+                        // Only PUBLISHED events are returned and the responses hold no private data.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/published-events", "/api/v1/published-events/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui.html", "/swagger-ui/**",
                                 "/api-docs", "/api-docs/**",

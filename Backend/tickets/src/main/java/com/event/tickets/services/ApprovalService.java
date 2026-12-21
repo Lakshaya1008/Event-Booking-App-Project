@@ -16,7 +16,7 @@ import java.util.UUID;
  * - Only ADMIN role can approve/reject users
  * - Approval status is stored in backend database
  * - Keycloak roles remain unchanged (assigned during registration)
- * - ApprovalGateFilter enforces access based on approval status
+ * - UserAccessFilter enforces access based on approval status
  *
  * Workflow:
  * 1. User registers via invite code → status=PENDING

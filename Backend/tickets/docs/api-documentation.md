@@ -4,7 +4,7 @@ Last audited: 2026-03-20
 Audited files:
 - Controllers in `src/main/java/com/event/tickets/controllers`
 - Security in `src/main/java/com/event/tickets/config/SecurityConfig.java`
-- Approval gate in `src/main/java/com/event/tickets/filters/ApprovalGateFilter.java`
+- User and approval checks in `src/main/java/com/event/tickets/filters/UserAccessFilter.java` (one filter; replaced ApprovalGateFilter and UserProvisioningFilter)
 - DTOs in `src/main/java/com/event/tickets/domain/dtos`
 - Error mappings in `src/main/java/com/event/tickets/controllers/GlobalExceptionHandler.java`
 
@@ -407,7 +407,7 @@ From `GlobalExceptionHandler` + security handlers + controller behavior.
 
 - Role extraction supports Keycloak `realm_access.roles` and also `resource_access.event-ticket-platform-app.roles`.
 - Passing role checks does not guarantee access; service layer also enforces ownership/business authorization.
-- `ApprovalGateFilter` can deny authenticated users even if roles are correct.
+- `UserAccessFilter` can deny authenticated users even if roles are correct.
 - Swagger and actuator are explicitly excluded from approval-gate checks.
 
 ---

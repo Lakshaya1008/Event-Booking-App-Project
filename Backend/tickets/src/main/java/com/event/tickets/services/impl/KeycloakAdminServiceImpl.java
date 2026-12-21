@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.event.tickets.util.RequestCache;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.keycloak.admin.client.Keycloak;
@@ -93,6 +94,7 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
 
             // Assign role to user
             userResource.roles().realmLevel().add(Collections.singletonList(role));
+            RequestCache.evict(rolesKey(userId));
 
             log.info("Successfully assigned role '{}' to user '{}'", roleName, userId);
 
@@ -158,6 +160,7 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
             RoleRepresentation role = roleResource.toRepresentation();
 
             userResource.roles().realmLevel().remove(Collections.singletonList(role));
+            RequestCache.evict(rolesKey(userId));
 
             log.info("Successfully revoked role '{}' from user '{}'", roleName, userId);
 
@@ -196,8 +199,22 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
         }
     }
 
+    /**
+     * Roles are cached for the rest of the current HTTP request (see {@link RequestCache}), so the
+     * filter, authorization checks and services share one Keycloak call. Assigning or revoking a
+     * role clears the entry.
+     */
     @Override
     public List<String> getUserRoles(UUID userId) {
+        List<String> roles = RequestCache.get(rolesKey(userId), () -> List.copyOf(fetchUserRoles(userId)));
+        return new java.util.ArrayList<>(roles);
+    }
+
+    private static String rolesKey(UUID userId) {
+        return "keycloak-roles:" + userId;
+    }
+
+    private List<String> fetchUserRoles(UUID userId) {
         log.debug("Fetching roles for user '{}'", userId);
 
         try {
@@ -373,6 +390,7 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
             RealmResource realmResource = keycloakAdminClient.realm(realm);
             UserResource userResource = realmResource.users().get(userId.toString());
             userResource.remove();
+            RequestCache.evict(rolesKey(userId));
 
             log.info("Successfully deleted user from Keycloak: userId={}", userId);
 
