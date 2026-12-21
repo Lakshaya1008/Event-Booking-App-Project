@@ -26,6 +26,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -87,11 +88,14 @@ public class Event {
     @Builder.Default
     private List<User> attendees = new ArrayList<>();
 
+    // Inverse side: JPA writes user_staffing_events only from User.staffingEvents.
+    // Use addStaff/removeStaff, which update both sides.
     @ManyToMany(mappedBy = "staffingEvents")
     @Builder.Default
     private List<User> staff = new ArrayList<>();
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50) // load ticket types for a page of events in one query, not one per event
     @Builder.Default
     private List<TicketType> ticketTypes = new ArrayList<>();
 
@@ -106,6 +110,32 @@ public class Event {
     @Version
     @Column(name = "version")
     private Long version;
+
+    public boolean hasStaff(UUID userId) {
+        return staff.stream().anyMatch(s -> s.getId().equals(userId));
+    }
+
+    /** Adds a staff member on both sides of the link, so it is saved. No-op if already staff. */
+    public void addStaff(User user) {
+        if (hasStaff(user.getId())) {
+            return;
+        }
+        staff.add(user);
+        if (user.getStaffingEvents().stream().noneMatch(e -> Objects.equals(e.getId(), id))) {
+            user.getStaffingEvents().add(this);
+        }
+    }
+
+    /** Removes a staff member on both sides of the link. Returns false if they were not staff. */
+    public boolean removeStaff(UUID userId) {
+        User member = staff.stream().filter(s -> s.getId().equals(userId)).findFirst().orElse(null);
+        if (member == null) {
+            return false;
+        }
+        staff.remove(member);
+        member.getStaffingEvents().removeIf(e -> Objects.equals(e.getId(), id));
+        return true;
+    }
 
     @Override
     public boolean equals(Object o) {

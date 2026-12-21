@@ -37,6 +37,7 @@ import javax.imageio.ImageIO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import static com.event.tickets.util.RequestUtil.extractClientIp;
 import static com.event.tickets.util.RequestUtil.extractUserAgent;
@@ -45,6 +46,8 @@ import static com.event.tickets.util.RequestUtil.getCurrentRequest;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+// Read-only by default so access checks can follow lazy links (ticket -> type -> event -> organizer).
+@Transactional(readOnly = true)
 public class QrCodeServiceImpl implements QrCodeService {
 
     private static final int QR_HEIGHT = 300;
@@ -59,6 +62,7 @@ public class QrCodeServiceImpl implements QrCodeService {
     private final SystemUserProvider systemUserProvider;
 
     @Override
+    @Transactional
     public QrCode generateQrCode(Ticket ticket) {
         try {
             UUID qrCodeId = UUID.randomUUID();
@@ -80,8 +84,9 @@ public class QrCodeServiceImpl implements QrCodeService {
     @Override
     public byte[] getQrCodeImageForUserAndTicket(UUID userId, UUID ticketId) {
         authorizeQrCodeAccess(userId, ticketId);
-        QrCode qrCode = qrCodeRepository.findByTicketIdAndTicketPurchaserId(ticketId, userId)
-                .orElseThrow(QrCodeNotFoundException::new);
+        // Access is already checked (buyer or event organizer), so look up by ticket only;
+        // a buyer-only lookup would wrongly return 404 to the organizer.
+        QrCode qrCode = getActiveQrCodeForTicket(ticketId);
         try {
             return Base64.getDecoder().decode(qrCode.getValue());
         } catch (IllegalArgumentException ex) {

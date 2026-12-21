@@ -77,15 +77,14 @@ public class EventStaffServiceImpl implements EventStaffService {
                             "Please try again shortly.");
         }
 
-        boolean alreadyAssigned = event.getStaff().stream()
-                .anyMatch(s -> s.getId().equals(userId));
-        if (alreadyAssigned) {
+        if (event.hasStaff(userId)) {
             throw new InvalidBusinessStateException(String.format(
                     "User '%s' is already assigned as staff to event '%s'",
                     user.getName(), event.getName()));
         }
 
-        event.getStaff().add(user);
+        // Updates User.staffingEvents too; that side owns the join table.
+        event.addStaff(user);
         eventRepository.save(event);
 
         log.info("Successfully assigned user '{}' as staff to event '{}'",
@@ -119,7 +118,7 @@ public class EventStaffServiceImpl implements EventStaffService {
                 .orElseThrow(() -> new UserNotFoundException(
                         String.format("User with ID '%s' not found", userId)));
 
-        boolean removed = event.getStaff().removeIf(s -> s.getId().equals(userId));
+        boolean removed = event.removeStaff(userId);
 
         if (!removed) {
             // L-21 FIX (preserved): throw instead of silently logging

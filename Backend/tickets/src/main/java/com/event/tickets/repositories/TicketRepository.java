@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -49,8 +50,12 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
 
     int countByTicketTypeIdAndPurchaserId(UUID ticketTypeId, UUID purchaserId);
 
+    // Load the ticket type with each ticket: responses are mapped after the
+    // transaction ends (open-in-view=false), so lazy links would fail there.
+    @EntityGraph(attributePaths = {"ticketType"})
     Page<Ticket> findByPurchaserId(UUID purchaserId, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"ticketType", "ticketType.event", "purchaser"})
     Optional<Ticket> findByIdAndPurchaserId(UUID id, UUID purchaserId);
 
     @Query("""
