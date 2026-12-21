@@ -1,0 +1,11 @@
+# Local environment (copy .env.example to .env). Never commit it.
+.env
+.env.local
+
+# Build output and tooling
+node_modules/
+dist/
+target/
+.idea/
+.vscode/
+*.log
