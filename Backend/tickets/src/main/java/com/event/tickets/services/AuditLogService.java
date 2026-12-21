@@ -24,16 +24,18 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Writes and reads audit logs.
  *
- * Audit rows are written in their own transaction so that an audit failure never rolls back the
- * business operation, and so that failed attempts (which roll back) are still recorded.
+ * Inside a transaction the audit row is saved in THAT transaction, on the caller's own
+ * connection. It therefore commits or rolls back together with the action it records: if the
+ * action is committed, so is its audit row, and a crash cannot separate them. It also needs no
+ * second pooled connection while the caller holds row locks (a separate REQUIRES_NEW write there
+ * exhausted the pool under 500 concurrent buyers and stalled the app).
  *
- * When called inside a transaction, the write is NOT done right away: it is queued and written
- * by a small background writer once that transaction has finished. Writing it right away needs a
- * second pooled connection while the caller still holds its own connection and, often, row locks
- * (purchase, ticket validation). Under load every pooled connection then belongs to a thread
- * waiting for that lock, the lock holder waits for a connection, and the app stalls until the pool
- * timeout. Writing after completion also means rows the audit refers to (a just-created event)
- * are committed by then, so the foreign keys hold.
+ * A failed attempt is usually recorded and then the caller throws, which rolls the row back with
+ * everything else. For that case only, a copy is written after the rollback by a small background
+ * writer. That one write is best effort (a crash or a full queue loses it, with an ERROR log);
+ * successful actions never depend on it.
+ *
+ * Outside a transaction the row is written immediately in its own transaction.
  */
 @Service
 @Slf4j
@@ -57,17 +59,23 @@ public class AuditLogService {
     }
 
     /**
-     * Records an audit log. Never throws: an audit failure is logged and does not affect the
-     * caller. Inside a transaction the row is written after that transaction commits or rolls back.
+     * Records an audit log. Inside a transaction the row is saved with it (see class comment) and,
+     * if that transaction rolls back, written again afterwards. Outside one it is written at once
+     * and a failure is only logged.
      */
     public void saveAuditLog(AuditLog auditLog) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    submit(auditLog);
-                }
-            });
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            auditLogRepository.save(auditLog);
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == STATUS_ROLLED_BACK) {
+                            submit(auditLog);
+                        }
+                    }
+                });
+            }
         } else {
             write(auditLog);
         }
