@@ -175,6 +175,28 @@ class UserAccessFilterTest {
         void eventsIsGated() {
             assertThat(UserAccessFilter.isGated(new MockHttpServletRequest("GET", "/api/v1/events"))).isTrue();
         }
+
+        @ParameterizedTest(name = "{0} is gated although it starts like an ungated path")
+        @ValueSource(strings = {"/api/v1/authors", "/api/v1/published-events-admin", "/actuatorfoo",
+                "/api/v1/invites/redeemed-list"})
+        void lookAlikePathsAreGated(String path) {
+            assertThat(UserAccessFilter.isGated(new MockHttpServletRequest("GET", path))).isTrue();
+        }
+
+        @Test
+        @DisplayName("a context path does not turn ungated paths into gated ones")
+        void contextPathIgnored() {
+            MockHttpServletRequest req = new MockHttpServletRequest("GET", "/app/api/v1/auth/register");
+            req.setContextPath("/app");
+            assertThat(UserAccessFilter.isGated(req)).isFalse();
+        }
+
+        @Test
+        @DisplayName("/swagger-ui.html and /v3/api-docs.yaml stay ungated")
+        void docsFileNamesUngated() {
+            assertThat(UserAccessFilter.isGated(new MockHttpServletRequest("GET", "/swagger-ui.html"))).isFalse();
+            assertThat(UserAccessFilter.isGated(new MockHttpServletRequest("GET", "/v3/api-docs.yaml"))).isFalse();
+        }
     }
 
     @Nested

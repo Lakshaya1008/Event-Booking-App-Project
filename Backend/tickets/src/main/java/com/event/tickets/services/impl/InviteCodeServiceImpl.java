@@ -162,8 +162,14 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             if (!"ATTENDEE".equals(inviteCode.getRoleName())
                     && user.getApprovalStatus() == ApprovalStatus.APPROVED) {
                 List<String> rolesBefore = keycloakAdminService.getUserRoles(userId);
-                boolean alreadyAdmin = rolesBefore != null && rolesBefore.contains("ADMIN");
-                if (!alreadyAdmin) {
+                // No new review is needed when the user already holds this role or a higher one
+                // (ADMIN, ORGANIZER); otherwise an approved STAFF member accepting a second STAFF
+                // invite would be locked out of everything they already do.
+                boolean alreadyCovered = rolesBefore != null
+                        && (rolesBefore.contains("ADMIN")
+                        || rolesBefore.contains("ORGANIZER")
+                        || rolesBefore.contains(inviteCode.getRoleName()));
+                if (!alreadyCovered) {
                     user.setApprovalStatus(ApprovalStatus.PENDING);
                     user.setApprovedAt(null);
                     userRepository.save(user);
