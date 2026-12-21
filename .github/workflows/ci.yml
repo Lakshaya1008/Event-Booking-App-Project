@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests (PostgreSQL via Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: Backend/tickets
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # REQUIRE_PG=true: a PostgreSQL test that cannot start fails the build instead of being skipped.
+      - name: Build and run the full suite
+        env:
+          REQUIRE_PG: "true"
+        run: mvn -B verify
+
+      - name: Summary (counts and coverage from this run)
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, re, csv, os
+          t = f = e = s = 0
+          for p in glob.glob('target/surefire-reports/TEST-*.xml'):
+              head = open(p, encoding='utf-8').read(4000)
+              a = dict(re.findall(r'(tests|failures|errors|skipped)="(\d+)"', head))
+              t += int(a.get('tests', 0)); f += int(a.get('failures', 0))
+              e += int(a.get('errors', 0)); s += int(a.get('skipped', 0))
+          print('### Backend tests')
+          print(f'| tests | failures | errors | skipped |\n|---|---|---|---|\n| {t} | {f} | {e} | {s} |')
+          csvp = 'target/site/jacoco/jacoco.csv'
+          if os.path.exists(csvp):
+              rows = list(csv.DictReader(open(csvp)))
+              mi = sum(int(r['INSTRUCTION_MISSED']) for r in rows); ci = sum(int(r['INSTRUCTION_COVERED']) for r in rows)
+              mb = sum(int(r['BRANCH_MISSED']) for r in rows); cb = sum(int(r['BRANCH_COVERED']) for r in rows)
+              print('\n### Coverage (JaCoCo)')
+              print(f'- instructions: {100*ci/(ci+mi):.1f}%  ({ci} of {ci+mi})')
+              print(f'- branches: {100*cb/(cb+mb):.1f}%  ({cb} of {cb+mb})')
+          PY
+
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-reports
+          path: |
+            Backend/tickets/target/surefire-reports
+            Backend/tickets/target/site/jacoco
+          retention-days: 14
+
+  frontend:
+    name: Frontend build and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Build (type check and bundle)
+        run: npm run build
+
+      # Lint does not block yet: the current code has 2 errors in files the Phase 4 rebuild replaces.
+      # Remove continue-on-error once the rebuilt frontend lints clean.
+      - name: Lint
+        run: npm run lint
+        continue-on-error: true
+
+  compose-config:
+    name: Docker Compose config and images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate with placeholder values
+        run: |
+          printf 'DB_PASSWORD=ci\nKEYCLOAK_ADMIN_PASSWORD=ci\nDEMO_PASSWORD=ci\n' > .env
+          docker compose config --quiet
+      # Builds the real Dockerfiles (Maven build, Vite build) so a broken image fails the push.
+      - name: Build backend and frontend images
+        run: docker compose build backend frontend
