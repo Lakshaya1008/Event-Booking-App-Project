@@ -44,6 +44,8 @@ services:
       KC_HEALTH_ENABLED: "true"
       # Substituted into the realm file below (the demo users' password).
       DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}
+      # Secret of the realm's "event-booking-backend" service-account client (the backend manages users with it).
+      BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:?Set BACKEND_CLIENT_SECRET in .env}
     volumes:
       - ./deploy/keycloak/event-ticket-platform-realm.json:/opt/keycloak/data/import/event-ticket-platform-realm.json:ro
       # The volume goes on the whole data directory (owned by the keycloak user in the image). Mounted on data/h2,
@@ -77,6 +79,10 @@ services:
       KEYCLOAK_ADMIN_USERNAME: admin
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
       KEYCLOAK_REALM: event-ticket-platform
+      # The backend logs in to Keycloak as a service account (client credentials) of the application realm.
+      KEYCLOAK_ADMIN_REALM: event-ticket-platform
+      KEYCLOAK_ADMIN_CLIENTID: event-booking-backend
+      KEYCLOAK_ADMIN_CLIENTSECRET: ${BACKEND_CLIENT_SECRET:?Set BACKEND_CLIENT_SECRET in .env}
       # iss claim of the tokens (what the browser sees) ...
       KEYCLOAK_ISSUER_URI: http://localhost:9090/realms/event-ticket-platform
       # ... and where the backend fetches the signing keys from (reachable inside the compose network).
