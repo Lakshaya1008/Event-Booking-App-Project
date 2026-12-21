@@ -204,6 +204,55 @@ class InviteCodeServiceImplTest {
     class RedeemInviteCode {
 
         @Test
+        @DisplayName("approved user redeeming an ORGANIZER code goes back to PENDING approval")
+        void approvedUserRedeemingOrganizerCode_becomesPending() {
+            redeemer.setApprovalStatus(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+            InviteCode code = buildPendingCode("ORGANIZER", null);
+            when(userRepository.findById(userId)).thenReturn(Optional.of(redeemer));
+            when(inviteCodeRepository.findByCodeForUpdate(anyString())).thenReturn(Optional.of(code));
+            when(keycloakAdminService.getUserRoles(userId)).thenReturn(List.of("ATTENDEE"));
+            when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            RedeemInviteCodeResponseDto result = service.redeemInviteCode(userId, "ABCD-EFGH-IJKL-MNOP");
+
+            assertThat(redeemer.getApprovalStatus())
+                    .isEqualTo(com.event.tickets.domain.entities.ApprovalStatus.PENDING);
+            assertThat(result.getMessage()).contains("admin approves");
+        }
+
+        @Test
+        @DisplayName("an existing ADMIN redeeming a code is not locked out")
+        void adminRedeemingCode_staysApproved() {
+            redeemer.setApprovalStatus(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+            InviteCode code = buildPendingCode("ORGANIZER", null);
+            when(userRepository.findById(userId)).thenReturn(Optional.of(redeemer));
+            when(inviteCodeRepository.findByCodeForUpdate(anyString())).thenReturn(Optional.of(code));
+            when(keycloakAdminService.getUserRoles(userId)).thenReturn(List.of("ADMIN"));
+            when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            service.redeemInviteCode(userId, "ABCD-EFGH-IJKL-MNOP");
+
+            assertThat(redeemer.getApprovalStatus())
+                    .isEqualTo(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+        }
+
+        @Test
+        @DisplayName("approved user redeeming an ATTENDEE code stays approved")
+        void approvedUserRedeemingAttendeeCode_staysApproved() {
+            redeemer.setApprovalStatus(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+            InviteCode code = buildPendingCode("ATTENDEE", null);
+            when(userRepository.findById(userId)).thenReturn(Optional.of(redeemer));
+            when(inviteCodeRepository.findByCodeForUpdate(anyString())).thenReturn(Optional.of(code));
+            when(keycloakAdminService.getUserRoles(userId)).thenReturn(List.of("ATTENDEE"));
+            when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            service.redeemInviteCode(userId, "ABCD-EFGH-IJKL-MNOP");
+
+            assertThat(redeemer.getApprovalStatus())
+                    .isEqualTo(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+        }
+
+        @Test
         @DisplayName("FIX I-1 — getUserRoles() called exactly once per redemption")
         void getUserRolesCalledExactlyOnce() {
             InviteCode code = buildPendingCode("ATTENDEE", null);

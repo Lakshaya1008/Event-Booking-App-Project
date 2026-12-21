@@ -65,7 +65,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                 "email=" + normalizedEmail + ",inviteCode=" + (normalizedInviteCode != null ? "PROVIDED" : "NONE"),
                 clientIp, userAgent);
 
-        UUID keycloakUserId = null;
+        UUID keycloakUserId = null; // set only for an account THIS request created, so rollback never touches anyone else's
         InviteCode inviteCode = null;
         String assignedRole = "ATTENDEE";
         UUID eventId = null;
@@ -92,12 +92,12 @@ public class RegistrationServiceImpl implements RegistrationService {
             // Step 3: Check Keycloak for existing user
             UUID existingKeycloakUserId = keycloakAdminService.getUserIdByEmail(normalizedEmail);
             if (existingKeycloakUserId != null) {
-                if (userRepository.existsById(existingKeycloakUserId)) {
-                    throw new RegistrationException("User already registered");
-                } else {
-                    keycloakUserId = existingKeycloakUserId;
-                    log.info("Reusing existing Keycloak user: userId={}", keycloakUserId);
-                }
+                // An account with this email already exists in Keycloak. We never adopt it: the
+                // caller has not proven they own it (no password check, no email verification),
+                // and rolling back later would delete someone else's account.
+                emitAuditEvent(null, null, null, AuditAction.REGISTRATION_FAILED,
+                        "email=" + normalizedEmail + ",reason=KEYCLOAK_ACCOUNT_EXISTS", clientIp, userAgent);
+                throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
             } else {
                 try {
                     keycloakUserId = keycloakAdminService.createUser(
@@ -210,7 +210,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                     clientIp, userAgent);
 
             // Step 9: Send confirmation email (fire-and-forget)
-            emailService.sendRegistrationEmail(user.getEmail(), user.getName());
+            emailService.sendRegistrationEmail(user.getEmail(), user.getName(), requiresApproval);
 
             // Step 10: Build response
             RegisterResponseDto response = new RegisterResponseDto();
