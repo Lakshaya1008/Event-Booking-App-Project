@@ -187,7 +187,7 @@ class EventServiceImplTest {
         void draftToPublished_allowed() {
             event.setStatus(EventStatusEnum.DRAFT);
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
             when(ticketRepository.countActiveTicketsByEventId(eventId, TicketStatusEnum.CANCELLED)).thenReturn(0);
             when(eventRepository.save(any())).thenReturn(event);
             when(userRepository.findById(organizerId)).thenReturn(Optional.of(organizer));
@@ -201,7 +201,7 @@ class EventServiceImplTest {
         void publishedToDraft_blocked() {
             event.setStatus(EventStatusEnum.PUBLISHED);
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
             when(ticketRepository.countActiveTicketsByEventId(eventId, TicketStatusEnum.CANCELLED)).thenReturn(0);
 
             assertThatThrownBy(() -> service.updateEventForOrganizer(organizerId, eventId,
@@ -215,7 +215,7 @@ class EventServiceImplTest {
         void cancelledEvent_cannotBeModified() {
             event.setStatus(EventStatusEnum.CANCELLED);
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
 
             assertThatThrownBy(() -> service.updateEventForOrganizer(organizerId, eventId,
                     buildRequest(EventStatusEnum.PUBLISHED)))
@@ -228,7 +228,7 @@ class EventServiceImplTest {
         void completedEvent_cannotBeModified() {
             event.setStatus(EventStatusEnum.COMPLETED);
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
 
             assertThatThrownBy(() -> service.updateEventForOrganizer(organizerId, eventId,
                     buildRequest(EventStatusEnum.PUBLISHED)))
@@ -241,7 +241,7 @@ class EventServiceImplTest {
         void publishedToCancelled_triggersBulkCancelAndEmails() {
             event.setStatus(EventStatusEnum.PUBLISHED);
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
             when(ticketRepository.countActiveTicketsByEventId(eventId, TicketStatusEnum.CANCELLED)).thenReturn(0);
             when(ticketRepository.bulkUpdateStatusByEventId(any(), any(), any())).thenReturn(5);
             when(eventRepository.save(any())).thenReturn(event);
@@ -436,7 +436,7 @@ class EventServiceImplTest {
         @DisplayName("UPDATE with past salesStart is allowed — live event can be edited")
         void pastSalesStart_allowedOnUpdate() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
             when(ticketRepository.countActiveTicketsByEventId(eventId, TicketStatusEnum.CANCELLED)).thenReturn(0);
             when(eventRepository.save(any())).thenReturn(event);
             when(userRepository.findById(organizerId)).thenReturn(Optional.of(organizer));
@@ -450,10 +450,25 @@ class EventServiceImplTest {
         }
 
         @Test
+        @DisplayName("UPDATE takes the same event row lock as a purchase before it counts sold tickets")
+        void update_locksEventRow() {
+            doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
+            when(ticketRepository.countActiveTicketsByEventId(eventId, TicketStatusEnum.CANCELLED)).thenReturn(0);
+            when(eventRepository.save(any())).thenReturn(event);
+            when(userRepository.findById(organizerId)).thenReturn(Optional.of(organizer));
+
+            service.updateEventForOrganizer(organizerId, eventId, buildRequest());
+
+            verify(eventRepository).findByIdWithLock(eventId);
+            verify(eventRepository, never()).findById(eventId);
+        }
+
+        @Test
         @DisplayName("UPDATE enforces ordering: end must be after start")
         void ordering_enforced_onUpdate() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(eventRepository.findById(eventId)).thenReturn(Optional.of(event));
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
             when(ticketRepository.countActiveTicketsByEventId(eventId, TicketStatusEnum.CANCELLED)).thenReturn(0);
 
             UpdateEventRequest req = buildRequest();

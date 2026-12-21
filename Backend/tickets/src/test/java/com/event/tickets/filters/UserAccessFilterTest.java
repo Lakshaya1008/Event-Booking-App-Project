@@ -200,6 +200,26 @@ class UserAccessFilterTest {
     }
 
     @Nested
+    @DisplayName("account without a local record")
+    class Unprovisioned {
+        @Test
+        @DisplayName("may call POST /api/v1/auth/claim-account to get one")
+        void claimAllowed() throws Exception {
+            authenticate(userId.toString());
+            when(userRepository.findById(userId)).thenReturn(Optional.empty());
+            assertPassed(run("POST", "/api/v1/auth/claim-account"));
+        }
+
+        @Test
+        @DisplayName("everything else, including GET on that path, is still 401")
+        void otherCallsStillRefused() throws Exception {
+            authenticate(userId.toString());
+            when(userRepository.findById(userId)).thenReturn(Optional.empty());
+            assertBlocked(run("GET", "/api/v1/auth/claim-account"), 401);
+        }
+    }
+
+    @Nested
     @DisplayName("user missing or broken")
     class Missing {
         @Test

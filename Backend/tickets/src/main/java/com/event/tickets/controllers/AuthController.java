@@ -60,4 +60,28 @@ public class AuthController {
       throw e; // Let GlobalExceptionHandler handle the response
     }
   }
+
+  /**
+   * Links the caller's own identity-provider account to a local user record. Needs a valid token,
+   * which is the proof that the caller owns the account (see {@link RegistrationService#claimExistingAccount}).
+   * The approval gate does not apply: this is how an account without a local record gets one.
+   */
+  @PostMapping("/claim-account")
+  public ResponseEntity<RegisterResponseDto> claimAccount(
+      @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+    if (jwt == null || jwt.getSubject() == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    java.util.UUID userId;
+    try {
+      userId = java.util.UUID.fromString(jwt.getSubject());
+    } catch (IllegalArgumentException e) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    String name = jwt.getClaimAsString("name");
+    if (name == null) {
+      name = jwt.getClaimAsString("preferred_username");
+    }
+    return ResponseEntity.ok(registrationService.claimExistingAccount(userId, jwt.getClaimAsString("email"), name));
+  }
 }

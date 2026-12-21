@@ -24,6 +24,7 @@ import com.event.tickets.services.RegistrationService;
 import com.event.tickets.services.SystemUserProvider;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -247,6 +248,54 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
             throw new RegistrationException("Registration failed: " + e.getMessage(), e);
         }
+    }
+
+    @Override
+    public RegisterResponseDto claimExistingAccount(UUID userId, String email, String name) {
+        String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
+        if (normalizedEmail.isEmpty()) {
+            throw new RegistrationException("The token has no email address, so the account cannot be linked");
+        }
+
+        RegisterResponseDto response = new RegisterResponseDto();
+        response.setEmail(normalizedEmail);
+
+        User existing = userRepository.findById(userId).orElse(null);
+        if (existing != null) {
+            response.setMessage("Account is already set up.");
+            response.setRequiresApproval(existing.getApprovalStatus() != ApprovalStatus.APPROVED);
+            return response;
+        }
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
+        }
+
+        List<String> roles = keycloakAdminService.getUserRoles(userId);
+        boolean privileged = roles != null && roles.stream().anyMatch(r -> !"ATTENDEE".equals(r)
+                && ("ADMIN".equals(r) || "ORGANIZER".equals(r) || "STAFF".equals(r)));
+
+        User user = new User();
+        user.setId(userId);
+        user.setEmail(normalizedEmail);
+        user.setName(name != null && !name.isBlank() ? name : normalizedEmail);
+        user.setApprovalStatus(privileged ? ApprovalStatus.PENDING : ApprovalStatus.APPROVED);
+        if (!privileged) {
+            user.setApprovedAt(LocalDateTime.now());
+        }
+        try {
+            userRepository.save(user);
+        } catch (DataIntegrityViolationException e) {
+            throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
+        }
+        emitAuditEvent(user, user, null, AuditAction.REGISTRATION_SUCCESS,
+                "email=" + normalizedEmail + ",linkedExistingKeycloakAccount=true,requiresApproval=" + privileged,
+                null, null);
+
+        response.setRequiresApproval(privileged);
+        response.setMessage(privileged
+                ? "Account linked. It holds an elevated role, so an admin has to approve it first."
+                : "Account linked. You can use the app now.");
+        return response;
     }
 
     // ── PRIVATE HELPERS ───────────────────────────────────────────────────────
