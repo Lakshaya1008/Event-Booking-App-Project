@@ -1,0 +1,133 @@
+{
+  "realm": "event-ticket-platform",
+  "enabled": true,
+  "displayName": "Event Booking",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "sslRequired": "external",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Approves accounts, manages roles and invite codes"
+      },
+      {
+        "name": "ORGANIZER",
+        "description": "Creates events and sells tickets"
+      },
+      {
+        "name": "STAFF",
+        "description": "Scans tickets at the door"
+      },
+      {
+        "name": "ATTENDEE",
+        "description": "Buys and holds tickets"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "event-ticket-platform-app",
+      "name": "Event Booking web app",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*##http://localhost:5173/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "11111111-1111-4111-8111-000000000001",
+      "username": "admin@demo.example",
+      "email": "admin@demo.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "id": "11111111-1111-4111-8111-000000000002",
+      "username": "organizer@demo.example",
+      "email": "organizer@demo.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Organizer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ORGANIZER"
+      ]
+    },
+    {
+      "id": "11111111-1111-4111-8111-000000000003",
+      "username": "staff@demo.example",
+      "email": "staff@demo.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Staff",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "STAFF"
+      ]
+    },
+    {
+      "id": "11111111-1111-4111-8111-000000000004",
+      "username": "attendee@demo.example",
+      "email": "attendee@demo.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Attendee",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ATTENDEE"
+      ]
+    }
+  ]
+}
