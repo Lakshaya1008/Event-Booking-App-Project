@@ -1,0 +1,5 @@
+# Extra logging for the Keycloak container, used only by the end-to-end workflow while diagnosing login problems.
+services:
+  keycloak:
+    environment:
+      KC_LOG_LEVEL: "INFO,org.keycloak.services:debug,org.keycloak.protocol.oidc:debug,org.keycloak.authentication:debug"

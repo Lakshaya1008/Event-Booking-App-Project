@@ -40,6 +40,8 @@ jobs:
           while IFS= read -r line; do echo "::add-mask::${line#*=}"; echo "$line" >> "$GITHUB_ENV"; done < .env
 
       - name: Start the stack
+        env:
+          COMPOSE_FILE: docker-compose.yml:e2e/compose.debug.yml
         run: docker compose up -d --build --wait --wait-timeout 900
 
       - name: Show what is running
@@ -80,9 +82,21 @@ jobs:
             curl -s -i -H "Authorization: Bearer $A" http://keycloak:8080/admin/realms/event-ticket-platform/users/count | head -12
           ' || true
 
+      - name: Keycloak admin API from the host (on failure)
+        if: failure()
+        run: |
+          set +e
+          M=$(curl -s -d grant_type=password -d client_id=admin-cli -d username=admin -d "password=$KEYCLOAK_ADMIN_PASSWORD" http://localhost:9090/realms/master/protocol/openid-connect/token | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+          echo "master admin -> users/count of the app realm:"; curl -s -i -H "Authorization: Bearer $M" http://localhost:9090/admin/realms/event-ticket-platform/users/count | sed -n '1p;$p'
+          S=$(curl -s -d grant_type=client_credentials -d client_id=event-booking-backend -d "client_secret=$BACKEND_CLIENT_SECRET" http://localhost:9090/realms/event-ticket-platform/protocol/openid-connect/token | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+          echo "service account via localhost:9090 -> users/count:"; curl -s -i -H "Authorization: Bearer $S" http://localhost:9090/admin/realms/event-ticket-platform/users/count | sed -n '1p;$p'
+          echo "service account token issuer: $(echo $S | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | sed 's/.*"iss":"\([^"]*\)".*/\1/')"
+
       - name: Logs of the stack (on failure)
         if: failure()
-        run: docker compose logs --no-color --tail 400
+        env:
+          COMPOSE_FILE: docker-compose.yml:e2e/compose.debug.yml
+        run: docker compose logs --no-color --tail 600 keycloak backend
 
       - name: Upload report and traces
         if: always()
