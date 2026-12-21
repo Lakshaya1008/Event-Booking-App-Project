@@ -22,6 +22,7 @@ class NoFallbackPasswordsTest {
     private static final List<String> FILES = List.of(
             "src/main/resources/application.properties",
             "src/main/resources/application-prod.properties",
+            "src/test/resources/application.properties",
             "docker-compose.yml");
 
     @Test
@@ -31,8 +32,32 @@ class NoFallbackPasswordsTest {
             String text = Files.readString(Path.of(file));
             assertThat(PASSWORD_WITH_DEFAULT.matcher(text).find())
                     .as("%s must not give a password a default value", file).isFalse();
-            assertThat(text).as(file).doesNotContain("postgres123}").doesNotContain(":postgres123");
+            assertThat(text).as(file).doesNotContain("postgres123");
         }
+    }
+
+    @Test
+    @DisplayName("no real-looking credentials anywhere in tracked config, scripts or docs")
+    void noKnownCredentialsAnywhere() throws Exception {
+        Path repoRoot = Path.of("..", "..").normalize();
+        Process git = new ProcessBuilder("git", "-C", repoRoot.toString(), "ls-files")
+                .redirectErrorStream(true).start();
+        List<String> files = new String(git.getInputStream().readAllBytes()).lines().toList();
+        git.waitFor();
+        if (files.isEmpty()) return; // not a git checkout (e.g. a source archive)
+
+        List<String> hits = new java.util.ArrayList<>();
+        for (String f : files) {
+            if (f.endsWith("NoFallbackPasswordsTest.java") || f.endsWith("package-lock.json")) continue;
+            Path path = repoRoot.resolve(f);
+            if (!Files.isRegularFile(path) || f.matches(".*\\.(png|jpg|jpeg|ico|svg|woff2?|jar|class)$")) continue;
+            String text = new String(Files.readAllBytes(path), java.nio.charset.StandardCharsets.UTF_8);
+            if (text.contains("postgres123")) hits.add(f + ": postgres123");
+            if (Pattern.compile("eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}").matcher(text).find()) {
+                hits.add(f + ": a JWT");
+            }
+        }
+        assertThat(hits).as("files with credentials in them").isEmpty();
     }
 
     @Test
