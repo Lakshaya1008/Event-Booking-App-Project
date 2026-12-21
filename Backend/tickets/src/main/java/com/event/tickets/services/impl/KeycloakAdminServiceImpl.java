@@ -398,8 +398,9 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
         } catch (NotFoundException e) {
             return false;
         } catch (Exception e) {
+            // An outage is not the same as "user missing": callers must not treat it as 401.
             log.error("Error checking if user exists: userId={}", userId, e);
-            return false;
+            throw new KeycloakOperationException("Identity provider unavailable", e);
         }
     }
 

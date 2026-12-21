@@ -76,7 +76,7 @@ public class ApprovalGateFilter extends OncePerRequestFilter {
                 existsInKeycloak = keycloakAdminService.userExists(userId);
             } catch (Exception e) {
                 log.error("Failed to verify user existence in identity provider: userId={}", userId, e);
-                response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Failed to verify identity state");
+                response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, "Identity service unavailable, try again shortly");
                 return;
             }
 
