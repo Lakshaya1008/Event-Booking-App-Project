@@ -8,7 +8,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
@@ -41,8 +40,9 @@ public class QrCode {
     @Enumerated(EnumType.STRING)
     private QrCodeStatusEnum status;
 
-    @Lob
-    @Column(name = "qr_value", nullable = false)
+    // The column is TEXT (V5 migration). @Lob would make Hibernate expect a PostgreSQL large
+    // object (oid), so schema validation fails on startup and reads would break.
+    @Column(name = "qr_value", nullable = false, columnDefinition = "TEXT")
     private String value;
 
     @ManyToOne(fetch = FetchType.LAZY)
