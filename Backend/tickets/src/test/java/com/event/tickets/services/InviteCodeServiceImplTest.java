@@ -221,6 +221,36 @@ class InviteCodeServiceImplTest {
         }
 
         @Test
+        @DisplayName("an approved STAFF member redeeming another STAFF code stays approved")
+        void staffRedeemingStaffCode_staysApproved() {
+            redeemer.setApprovalStatus(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+            InviteCode code = buildPendingCode("STAFF", event);
+            when(userRepository.findById(userId)).thenReturn(Optional.of(redeemer));
+            when(inviteCodeRepository.findByCodeForUpdate(anyString())).thenReturn(Optional.of(code));
+            when(keycloakAdminService.getUserRoles(userId)).thenReturn(List.of("ATTENDEE", "STAFF"));
+            when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            when(eventRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            service.redeemInviteCode(userId, "ABCD-EFGH-IJKL-MNOP");
+            assertThat(redeemer.getApprovalStatus())
+                    .isEqualTo(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+        }
+
+        @Test
+        @DisplayName("an approved ORGANIZER redeeming a STAFF code stays approved")
+        void organizerRedeemingStaffCode_staysApproved() {
+            redeemer.setApprovalStatus(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+            InviteCode code = buildPendingCode("STAFF", event);
+            when(userRepository.findById(userId)).thenReturn(Optional.of(redeemer));
+            when(inviteCodeRepository.findByCodeForUpdate(anyString())).thenReturn(Optional.of(code));
+            when(keycloakAdminService.getUserRoles(userId)).thenReturn(List.of("ORGANIZER"));
+            when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            when(eventRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            service.redeemInviteCode(userId, "ABCD-EFGH-IJKL-MNOP");
+            assertThat(redeemer.getApprovalStatus())
+                    .isEqualTo(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+        }
+
+        @Test
         @DisplayName("an existing ADMIN redeeming a code is not locked out")
         void adminRedeemingCode_staysApproved() {
             redeemer.setApprovalStatus(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
