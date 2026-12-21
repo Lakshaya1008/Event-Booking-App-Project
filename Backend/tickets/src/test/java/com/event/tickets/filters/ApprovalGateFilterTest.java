@@ -121,6 +121,44 @@ class ApprovalGateFilterTest {
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
+    // ── Identity provider outage ──────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("Identity provider unreachable")
+    class IdentityProviderDown {
+
+        @Test
+        @DisplayName("returns 503, not 401, and never lets the request through")
+        void keycloakDown_returns503() throws Exception {
+            setUpJwtAuthentication(userId);
+            when(userRepository.findById(userId)).thenReturn(Optional.of(approvedUser));
+            when(keycloakAdminService.userExists(any()))
+                    .thenThrow(new com.event.tickets.exceptions.KeycloakOperationException("down"));
+
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = mock(MockFilterChain.class);
+
+            filter.doFilterInternal(new MockHttpServletRequest("GET", "/api/v1/events"), response, chain);
+
+            assertThat(response.getStatus()).isEqualTo(503);
+            verify(chain, never()).doFilter(any(), any());
+        }
+
+        @Test
+        @DisplayName("a user who is really missing in Keycloak still gets 401")
+        void userMissing_returns401() throws Exception {
+            setUpJwtAuthentication(userId);
+            when(userRepository.findById(userId)).thenReturn(Optional.of(approvedUser));
+            when(keycloakAdminService.userExists(any())).thenReturn(false);
+
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            filter.doFilterInternal(new MockHttpServletRequest("GET", "/api/v1/events"),
+                    response, new MockFilterChain());
+
+            assertThat(response.getStatus()).isEqualTo(401);
+        }
+    }
+
     // ── PENDING user — blocked ────────────────────────────────────────────────
 
     @Nested
