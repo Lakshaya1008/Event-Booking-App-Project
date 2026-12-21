@@ -175,10 +175,8 @@ public class RegistrationServiceImpl implements RegistrationService {
 
                     Event event = eventRepository.findById(inviteEventId)
                             .orElseThrow(() -> new RegistrationException("Event not found: " + inviteEventId));
-                    boolean alreadyAssigned = event.getStaff().stream()
-                            .anyMatch(s -> s.getId().equals(savedUser.getId()));
-                    if (!alreadyAssigned) {
-                        event.getStaff().add(savedUser);
+                    if (!event.hasStaff(savedUser.getId())) {
+                        event.addStaff(savedUser); // updates the owning side (User.staffingEvents) too
                         eventRepository.save(event);
                     }
                     log.info("STAFF user '{}' assigned to event '{}'", savedUser.getId(), eventId);

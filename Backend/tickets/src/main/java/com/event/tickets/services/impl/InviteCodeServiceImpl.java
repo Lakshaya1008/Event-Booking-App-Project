@@ -190,10 +190,8 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             String eventName = null;
             if ("STAFF".equals(inviteCode.getRoleName()) && inviteCode.getEvent() != null) {
                 Event staffEvent = inviteCode.getEvent();
-                boolean alreadyStaff = staffEvent.getStaff().stream()
-                        .anyMatch(s -> s.getId().equals(user.getId()));
-                if (!alreadyStaff) {
-                    staffEvent.getStaff().add(user);
+                if (!staffEvent.hasStaff(user.getId())) {
+                    staffEvent.addStaff(user); // updates the owning side (User.staffingEvents) too
                 } else {
                     log.warn("User '{}' is already staff of event '{}' — skipping duplicate add",
                             user.getName(), staffEvent.getName());

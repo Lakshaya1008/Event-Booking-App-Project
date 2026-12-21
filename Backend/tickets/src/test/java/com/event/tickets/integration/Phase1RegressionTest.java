@@ -1,0 +1,239 @@
+package com.event.tickets.integration;
+
+import com.event.tickets.config.TestSecurityConfig;
+import com.event.tickets.domain.UpdateEventRequest;
+import com.event.tickets.domain.UpdateTicketTypeRequest;
+import com.event.tickets.exceptions.InvalidBusinessStateException;
+import com.event.tickets.services.EmailService;
+import java.util.List;
+import com.event.tickets.domain.entities.ApprovalStatus;
+import com.event.tickets.domain.entities.Event;
+import com.event.tickets.domain.entities.EventStatusEnum;
+import com.event.tickets.domain.entities.QrCode;
+import com.event.tickets.domain.entities.Ticket;
+import com.event.tickets.domain.entities.TicketStatusEnum;
+import com.event.tickets.domain.entities.TicketType;
+import com.event.tickets.domain.entities.User;
+import com.event.tickets.mappers.EventMapper;
+import com.event.tickets.mappers.TicketMapper;
+import com.event.tickets.repositories.EventRepository;
+import com.event.tickets.repositories.QrCodeRepository;
+import com.event.tickets.repositories.TicketRepository;
+import com.event.tickets.repositories.TicketTypeRepository;
+import com.event.tickets.repositories.UserRepository;
+import com.event.tickets.services.EventService;
+import com.event.tickets.services.EventStaffService;
+import com.event.tickets.services.KeycloakAdminService;
+import com.event.tickets.services.QrCodeService;
+import com.event.tickets.services.TicketService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * Regression tests for Phase 1 bugs. Data is saved in committed transactions and the
+ * services and mappers are called outside any test transaction, the way controllers
+ * call them, so lazy loading behaves as it does in production (open-in-view=false).
+ */
+@SpringBootTest
+@Import(TestSecurityConfig.class)
+@ActiveProfiles("test")
+@DisplayName("Phase 1 regressions")
+class Phase1RegressionTest {
+
+    @Autowired private UserRepository userRepository;
+    @Autowired private EventRepository eventRepository;
+    @Autowired private TicketTypeRepository ticketTypeRepository;
+    @Autowired private TicketRepository ticketRepository;
+    @Autowired private QrCodeRepository qrCodeRepository;
+
+    @Autowired private TicketService ticketService;
+    @Autowired private TicketMapper ticketMapper;
+    @Autowired private QrCodeService qrCodeService;
+    @Autowired private EventService eventService;
+    @Autowired private EventMapper eventMapper;
+    @Autowired private EventStaffService eventStaffService;
+
+    @MockitoBean private KeycloakAdminService keycloakAdminService;
+    @MockitoBean private EmailService emailService;
+
+    private UUID organizerId;
+    private UUID buyerId;
+    private UUID staffId;
+    private UUID eventId;
+    private UUID ticketTypeId;
+    private UUID ticketId;
+    private String buyerEmail;
+
+    @BeforeEach
+    void setUp() {
+        User organizer = saveUser("org");
+        User buyer = saveUser("buyer");
+        User staff = saveUser("staff");
+        organizerId = organizer.getId();
+        buyerId = buyer.getId();
+        buyerEmail = buyer.getEmail();
+        staffId = staff.getId();
+
+        Event event = new Event();
+        event.setName("Concert " + UUID.randomUUID());
+        event.setVenue("Hall");
+        event.setStatus(EventStatusEnum.PUBLISHED);
+        event.setStart(LocalDateTime.now().plusDays(10));
+        event.setEnd(LocalDateTime.now().plusDays(11));
+        event.setOrganizer(organizer);
+        event.setMaxCapacity(500);
+        event = eventRepository.save(event);
+        eventId = event.getId();
+
+        TicketType type = new TicketType();
+        type.setName("General");
+        type.setPrice(new BigDecimal("50.00"));
+        type.setTotalAvailable(100);
+        type.setEvent(event);
+        type = ticketTypeRepository.save(type);
+        ticketTypeId = type.getId();
+
+        Ticket ticket = new Ticket();
+        ticket.setStatus(TicketStatusEnum.PURCHASED);
+        ticket.setTicketType(type);
+        ticket.setPurchaser(buyer);
+        ticket.setOriginalPrice(new BigDecimal("50.00"));
+        ticket.setPricePaid(new BigDecimal("50.00"));
+        ticket = ticketRepository.save(ticket);
+        ticketId = ticket.getId();
+
+        qrCodeService.generateQrCode(ticket);
+    }
+
+    private User saveUser(String prefix) {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setName(prefix);
+        user.setEmail(prefix + "-" + UUID.randomUUID() + "@test.com");
+        user.setApprovalStatus(ApprovalStatus.APPROVED);
+        return userRepository.save(user);
+    }
+
+    @Test
+    @DisplayName("My Tickets list maps ticket type without a lazy loading error")
+    void ticketListMaps() {
+        var page = ticketService.listTicketsForUser(buyerId, PageRequest.of(0, 10))
+                .map(ticketMapper::toListTicketResponseDto);
+        assertThat(page.getContent()).hasSize(1);
+        assertThat(page.getContent().get(0).getTicketType().getName()).isEqualTo("General");
+    }
+
+    @Test
+    @DisplayName("Ticket detail maps event fields without a lazy loading error")
+    void ticketDetailMaps() {
+        var dto = ticketService.getTicketForUser(buyerId, ticketId)
+                .map(ticketMapper::toGetTicketResponseDto)
+                .orElseThrow();
+        assertThat(dto.getEventName()).startsWith("Concert");
+        assertThat(dto.getPricePaid()).isEqualByComparingTo("50.00");
+    }
+
+    @Test
+    @DisplayName("Buyer can view their QR code")
+    void buyerCanViewQrCode() {
+        byte[] png = qrCodeService.generateQrCodePngForViewing(buyerId, ticketId);
+        assertThat(png).isNotEmpty();
+        byte[] stored = qrCodeService.getQrCodeImageForUserAndTicket(buyerId, ticketId);
+        assertThat(stored).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("Organizer event list maps ticket types without a lazy loading error")
+    void organizerEventListMaps() {
+        var page = eventService.listEventsForOrganizer(organizerId, PageRequest.of(0, 10))
+                .map(eventMapper::toListEventResponseDto);
+        assertThat(page.getContent()).hasSize(1);
+        assertThat(page.getContent().get(0).getTicketTypes()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Published event detail maps ticket types without a lazy loading error")
+    void publishedEventDetailMaps() {
+        var dto = eventService.getPublishedEvent(eventId)
+                .map(eventMapper::toGetPublishedEventDetailsResponseDto)
+                .orElseThrow();
+        assertThat(dto.getTicketTypes()).hasSize(1);
+    }
+
+    /** The event as the organizer's form would send it, with its one ticket type. */
+    private UpdateEventRequest updateRequest(EventStatusEnum status, Integer maxCapacity, int typeQuantity) {
+        Event current = eventRepository.findById(eventId).orElseThrow();
+        UpdateEventRequest request = new UpdateEventRequest();
+        request.setId(eventId);
+        request.setName(current.getName());
+        request.setVenue(current.getVenue());
+        request.setStart(current.getStart());
+        request.setEnd(current.getEnd());
+        request.setStatus(status);
+        request.setMaxCapacity(maxCapacity);
+        request.setTicketTypes(List.of(new UpdateTicketTypeRequest(
+                ticketTypeId, "General", new BigDecimal("50.00"), null, typeQuantity)));
+        return request;
+    }
+
+    @Test
+    @DisplayName("Cancelling an event emails buyers after the tickets are cancelled")
+    void cancellationEmailsReachBuyers() {
+        eventService.updateEventForOrganizer(organizerId, eventId,
+                updateRequest(EventStatusEnum.CANCELLED, null, 100));
+
+        verify(emailService, timeout(5000))
+                .sendEventCancellationEmail(eq(buyerEmail), eq("buyer"), any());
+        assertThat(ticketRepository.findById(ticketId).orElseThrow().getStatus())
+                .isEqualTo(TicketStatusEnum.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("Saving an event without maxCapacity keeps the existing limit")
+    void editKeepsCapacity() {
+        eventService.updateEventForOrganizer(organizerId, eventId,
+                updateRequest(EventStatusEnum.PUBLISHED, null, 100));
+
+        assertThat(eventRepository.findById(eventId).orElseThrow().getMaxCapacity()).isEqualTo(500);
+    }
+
+    @Test
+    @DisplayName("Editing an event can't set a ticket type's quantity below its sales")
+    void editRejectsQuantityBelowSales() {
+        assertThatThrownBy(() -> eventService.updateEventForOrganizer(organizerId, eventId,
+                updateRequest(EventStatusEnum.PUBLISHED, null, 0)))
+                .isInstanceOf(InvalidBusinessStateException.class)
+                .hasMessageContaining("already sold");
+    }
+
+    @Test
+    @DisplayName("Assigning staff is saved to the database")
+    void staffAssignmentIsSaved() {
+        when(keycloakAdminService.userHasRole(eq(staffId), any())).thenReturn(true);
+
+        eventStaffService.assignStaffToEvent(organizerId, eventId, staffId);
+
+        assertThat(eventRepository.isStaffMember(eventId, staffId)).isTrue();
+        assertThat(eventStaffService.listEventStaff(organizerId, eventId))
+                .anyMatch(s -> s.getUserId().equals(staffId));
+    }
+}

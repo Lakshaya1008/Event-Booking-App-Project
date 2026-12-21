@@ -20,7 +20,7 @@ import com.event.tickets.repositories.TicketRepository;
 import com.event.tickets.repositories.UserRepository;
 import com.event.tickets.services.AuditLogService;
 import com.event.tickets.services.AuthorizationService;
-import com.event.tickets.services.EmailService;
+import com.event.tickets.services.EventCancellationNotifier;
 import com.event.tickets.services.EventService;
 import com.event.tickets.services.SystemUserProvider;
 import java.math.BigDecimal;
@@ -37,9 +37,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Hibernate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,7 +60,7 @@ public class EventServiceImpl implements EventService {
     private final TicketRepository ticketRepository;
     private final AuditLogService auditLogService;
     private final SystemUserProvider systemUserProvider;
-    private final EmailService emailService;
+    private final EventCancellationNotifier cancellationNotifier;
 
     // ── Valid status transitions ──────────────────────────────────────────────
 
@@ -121,13 +123,25 @@ public class EventServiceImpl implements EventService {
     @Override
     @Transactional(readOnly = true)
     public Page<Event> listEventsForOrganizer(UUID organizerId, Pageable pageable) {
-        return eventRepository.findByOrganizerId(organizerId, pageable);
+        Page<Event> events = eventRepository.findByOrganizerId(organizerId, pageable);
+        events.forEach(EventServiceImpl::loadTicketTypes);
+        return events;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<Event> getEventForOrganizer(UUID organizerId, UUID id) {
-        return eventRepository.findByIdAndOrganizerId(id, organizerId);
+        Optional<Event> event = eventRepository.findByIdAndOrganizerId(id, organizerId);
+        event.ifPresent(EventServiceImpl::loadTicketTypes);
+        return event;
+    }
+
+    /**
+     * Responses include ticket types and are mapped after this transaction ends
+     * (open-in-view=false), so load them here. Loaded in batches (see Event.ticketTypes).
+     */
+    private static void loadTicketTypes(Event event) {
+        Hibernate.initialize(event.getTicketTypes());
     }
 
     // ── UPDATE ────────────────────────────────────────────────────────────────
@@ -193,7 +207,11 @@ public class EventServiceImpl implements EventService {
         existingEvent.setSalesStart(event.getSalesStart());
         existingEvent.setSalesEnd(event.getSalesEnd());
         existingEvent.setStatus(event.getStatus());
-        existingEvent.setMaxCapacity(event.getMaxCapacity());
+        // A request without maxCapacity keeps the current limit. Overwriting it with null
+        // silently removed the venue cap whenever the event form was saved.
+        if (event.getMaxCapacity() != null) {
+            existingEvent.setMaxCapacity(event.getMaxCapacity());
+        }
 
         Set<UUID> requestIds = event.getTicketTypes().stream()
                 .map(UpdateTicketTypeRequest::getId)
@@ -228,6 +246,16 @@ public class EventServiceImpl implements EventService {
                 existingEvent.getTicketTypes().add(newTt);
             } else if (existingIndex.containsKey(tt.getId())) {
                 TicketType existing = existingIndex.get(tt.getId());
+                // Same rule as the ticket type endpoint: quantity can't drop below active sales.
+                if (tt.getTotalAvailable() != null) {
+                    int activeSold = ticketRepository.countActiveByTicketTypeId(
+                            existing.getId(), TicketStatusEnum.CANCELLED);
+                    if (tt.getTotalAvailable() < activeSold) {
+                        throw new InvalidBusinessStateException(String.format(
+                                "Cannot set totalAvailable for '%s' to %d — %d active ticket(s) already sold.",
+                                existing.getName(), tt.getTotalAvailable(), activeSold));
+                    }
+                }
                 existing.setName(tt.getName());
                 existing.setPrice(tt.getPrice());
                 existing.setDescription(tt.getDescription());
@@ -243,6 +271,13 @@ public class EventServiceImpl implements EventService {
                 "eventName=" + savedEvent.getName() + ",status=" + savedEvent.getStatus());
 
         if (becomingCancelled) {
+            // Collect buyers BEFORE cancelling: the query skips cancelled tickets, so after the
+            // bulk update it returned nobody and no cancellation emails were sent.
+            List<EventCancellationNotifier.Recipient> recipients = ticketRepository
+                    .findDistinctPurchasersByEventId(id, TicketStatusEnum.CANCELLED).stream()
+                    .map(row -> new EventCancellationNotifier.Recipient((String) row[0], (String) row[1]))
+                    .toList();
+
             int cancelledPurchased = ticketRepository.bulkUpdateStatusByEventId(
                     id, TicketStatusEnum.PURCHASED, TicketStatusEnum.CANCELLED);
             int cancelledValidated = ticketRepository.bulkUpdateStatusByEventId(
@@ -251,7 +286,7 @@ public class EventServiceImpl implements EventService {
 
             log.info("Event '{}' cancelled — {} ticket(s) bulk-cancelled", id, cancelledCount);
             emitEventCancelledAudit(organizerId, savedEvent, cancelledCount);
-            sendCancellationEmailsAsync(savedEvent.getId(), savedEvent.getName());
+            notifyBuyersAfterCommit(recipients, savedEvent.getName());
         }
 
         return savedEvent;
@@ -295,7 +330,9 @@ public class EventServiceImpl implements EventService {
     @Override
     @Transactional(readOnly = true)
     public Optional<Event> getPublishedEvent(UUID id) {
-        return eventRepository.findByIdAndStatus(id, EventStatusEnum.PUBLISHED);
+        Optional<Event> event = eventRepository.findByIdAndStatus(id, EventStatusEnum.PUBLISHED);
+        event.ifPresent(EventServiceImpl::loadTicketTypes);
+        return event;
     }
 
     // ── REPORTS ───────────────────────────────────────────────────────────────
@@ -444,26 +481,25 @@ public class EventServiceImpl implements EventService {
             throw new InvalidBusinessStateException("Sales end date must be after sales start date.");
     }
 
-    @Async
-    public void sendCancellationEmailsAsync(UUID eventId, String eventName) {
-        try {
-            List<Object[]> purchasers = ticketRepository.findDistinctPurchasersByEventId(
-                    eventId, TicketStatusEnum.CANCELLED);
-            int count = 0;
-            for (Object[] row : purchasers) {
-                String email = (String) row[0];
-                String name  = (String) row[1];
-                try {
-                    emailService.sendEventCancellationEmail(email, name, eventName);
-                    count++;
-                } catch (Exception e) {
-                    log.error("Failed to send cancellation email to {}: {}", email, e.getMessage());
-                }
-            }
-            log.info("Cancellation emails sent to {} purchaser(s) for event '{}'", count, eventId);
-        } catch (Exception e) {
-            log.error("Failed to send cancellation emails for event '{}': {}", eventId, e.getMessage());
+    /**
+     * Sends cancellation emails only once the cancellation is committed, so buyers are never
+     * told about a cancellation that was rolled back. The notifier runs them in the background.
+     */
+    private void notifyBuyersAfterCommit(List<EventCancellationNotifier.Recipient> recipients,
+                                         String eventName) {
+        if (recipients.isEmpty()) {
+            return;
         }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            cancellationNotifier.notifyBuyers(recipients, eventName);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                cancellationNotifier.notifyBuyers(recipients, eventName);
+            }
+        });
     }
 
     private void emitEventCancelledAudit(UUID organizerId, Event event, int ticketsCancelled) {
