@@ -50,6 +50,18 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:3000/*##http://localhost:5173/*"
       }
+    },
+    {
+      "clientId": "event-booking-backend",
+      "name": "Event Booking backend (service account)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${BACKEND_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "clientAuthenticatorType": "client-secret"
     }
   ],
   "users": [
@@ -128,6 +140,20 @@
       "realmRoles": [
         "ATTENDEE"
       ]
+    },
+    {
+      "username": "service-account-event-booking-backend",
+      "enabled": true,
+      "emailVerified": true,
+      "serviceAccountClientId": "event-booking-backend",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "view-realm"
+        ]
+      }
     }
   ]
 }
