@@ -36,10 +36,11 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
-      # Tokens say they come from localhost:9090 (what the browser uses); the backend reaches
-      # Keycloak as keycloak:8080 on the compose network and fetches keys from there.
-      KC_HOSTNAME: http://localhost:9090
-      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # No fixed hostname: Keycloak names itself after the address of each request. The browser reaches it as
+      # localhost:9090 (tokens say so; the backend checks that issuer), the backend as keycloak:8080. A fixed
+      # KC_HOSTNAME made Keycloak refuse the backend's own admin token (401), because that token was issued
+      # to keycloak:8080 but expected to come from the public name.
+      KC_HOSTNAME_STRICT: "false"
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
       # Substituted into the realm file below (the demo users' password).
