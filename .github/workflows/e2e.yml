@@ -34,6 +34,7 @@ jobs:
             echo "DB_PASSWORD=$(openssl rand -hex 16)"
             echo "KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 16)"
             echo "DEMO_PASSWORD=$(openssl rand -hex 16)"
+            echo "BACKEND_CLIENT_SECRET=$(openssl rand -hex 16)"
           } > .env
           # same values for the tests (never printed)
           while IFS= read -r line; do echo "::add-mask::${line#*=}"; echo "$line" >> "$GITHUB_ENV"; done < .env
