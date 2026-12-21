@@ -23,7 +23,7 @@ class NoFallbackPasswordsTest {
             "src/main/resources/application.properties",
             "src/main/resources/application-prod.properties",
             "src/test/resources/application.properties",
-            "docker-compose.yml");
+            "../../docker-compose.yml");
 
     @Test
     @DisplayName("no ${VAR:default} on a password or secret setting")
