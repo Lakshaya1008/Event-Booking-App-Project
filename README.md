@@ -121,11 +121,11 @@ Every fix has a regression test. Full detail with commits is in the pull request
 16. **Purchases stalled under load.** Each audit write opened a second database connection while the purchase still held its own connection and the ticket-type row lock. With 500 simultaneous buyers all 20 pooled connections belonged to threads waiting for that lock, the lock holder waited for a connection, and requests failed. Audit rows are now written after the purchase's transaction ends. The 500-buyer test found it; with the old code it fails again.
 17. Registering with an email that already had a Keycloak account adopted that account without proof of ownership, and a later rollback could delete it. Now refused; only accounts the request created are deleted.
 18. An approved user redeeming an organizer, staff or admin invite got the role at once. They now go back to pending approval.
-19. Two default passwords (`postgres123`, `admin`) were still in the test configuration; a JWT with an email address and a Windows file listing were committed. Removed, and a test fails the build if they return.
+19. Two default development passwords were still in the test configuration; a JWT with an email address and a Windows file listing were committed. Removed, and a test fails the build if they return.
 
 ## Security notes
 
-- No default passwords anywhere in the current files (`NoFallbackPasswordsTest` scans every tracked file). **Old commits still contain the former development defaults `postgres123` and `admin`.** They were never used for anything but local development; if you reused either anywhere real, change it.
+- No default passwords anywhere in the current files (`NoFallbackPasswordsTest` scans every tracked file). **Old commits still contain the former development defaults (the scanner flagged them in c60db8f; the values are deliberately not repeated here so the secrets test stays strict).** They were never used for anything but local development; if you reused either anywhere real, change it.
 - Roles come from the JWT; every organizer action also checks that the resource belongs to that organizer.
 - A second `VALID` scan of one ticket is impossible at three levels: the row lock, the ticket state, and a unique index.
 - Accounts for organizer, staff and admin go through invite codes and admin approval; a user waiting for approval is refused on every normal endpoint.
