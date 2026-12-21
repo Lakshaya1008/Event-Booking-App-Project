@@ -19,7 +19,7 @@
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
         <zxing.version>3.5.2</zxing.version>
         <lombok.version>1.18.36</lombok.version>
-        <keycloak.version>26.0.0</keycloak.version>
+        <keycloak.version>26.0.13</keycloak.version>
         <mockito.version>5.14.2</mockito.version>
         <!-- 1.21.3 (Boot 3.5.5 default) speaks Docker API 1.32, which Docker 29+ rejects -->
         <testcontainers.version>1.21.4</testcontainers.version>
