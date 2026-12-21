@@ -96,7 +96,7 @@ public class AuditLogService {
     public boolean awaitPendingWrites(Duration timeout) {
         long deadline = System.nanoTime() + timeout.toNanos();
         while (System.nanoTime() < deadline) {
-            if (writer.getQueue().isEmpty() && writer.getActiveCount() == 0) {
+            if (writer.getCompletedTaskCount() >= writer.getTaskCount()) {
                 return true;
             }
             try {
