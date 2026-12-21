@@ -2,6 +2,7 @@ package com.event.tickets.services;
 
 import com.event.tickets.domain.dtos.RegisterRequestDto;
 import com.event.tickets.domain.dtos.RegisterResponseDto;
+import java.util.UUID;
 
 /**
  * Registration Service - PRODUCTION HARDENED
@@ -51,4 +52,18 @@ public interface RegistrationService {
    * @throws com.event.tickets.exceptions.RegistrationException on other failures
    */
   RegisterResponseDto register(RegisterRequestDto request);
+
+  /**
+   * Creates the local record for an account that already exists in the identity provider but has
+   * no row here (created in the Keycloak console, imported, or left over from a failed
+   * registration). The caller proves ownership by holding a valid token for that account, so
+   * this is safe where adopting an account on /register (which only knows an email) is not.
+   *
+   * The new user is APPROVED only if the account holds no role above ATTENDEE; otherwise it is
+   * PENDING and an admin has to approve it. Calling it again for an existing user changes nothing.
+   *
+   * @throws com.event.tickets.exceptions.EmailAlreadyInUseException if another local user has this email
+   * @throws com.event.tickets.exceptions.RegistrationException if the token carries no email
+   */
+  RegisterResponseDto claimExistingAccount(UUID userId, String email, String name);
 }

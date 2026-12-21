@@ -21,6 +21,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -394,6 +395,75 @@ class RegistrationServiceImplTest {
             service.register(request);
             // auditLogService must have been called at least twice (ATTEMPT + SUCCESS)
             verify(auditLogService, atLeast(2)).saveAuditLog(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("claimExistingAccount (Keycloak account without a local record)")
+    class ClaimExistingAccount {
+
+        @Test
+        @DisplayName("an ATTENDEE-only account is linked and approved")
+        void attendeeLinked() {
+            when(userRepository.findById(keycloakUserId)).thenReturn(Optional.empty());
+            when(userRepository.existsByEmail("console@test.com")).thenReturn(false);
+            when(keycloakAdminService.getUserRoles(keycloakUserId)).thenReturn(List.of("ATTENDEE"));
+
+            RegisterResponseDto result = service.claimExistingAccount(keycloakUserId, "Console@Test.com", "Console User");
+
+            ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+            verify(userRepository).save(saved.capture());
+            assertThat(saved.getValue().getId()).isEqualTo(keycloakUserId);
+            assertThat(saved.getValue().getEmail()).isEqualTo("console@test.com");
+            assertThat(saved.getValue().getApprovalStatus()).isEqualTo(ApprovalStatus.APPROVED);
+            assertThat(result.isRequiresApproval()).isFalse();
+            verify(keycloakAdminService, never()).deleteUser(any());
+        }
+
+        @Test
+        @DisplayName("an account holding ORGANIZER is linked but stays PENDING for an admin")
+        void privilegedNeedsApproval() {
+            when(userRepository.findById(keycloakUserId)).thenReturn(Optional.empty());
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+            when(keycloakAdminService.getUserRoles(keycloakUserId)).thenReturn(List.of("ORGANIZER"));
+
+            RegisterResponseDto result = service.claimExistingAccount(keycloakUserId, "org@test.com", "Org");
+
+            ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+            verify(userRepository).save(saved.capture());
+            assertThat(saved.getValue().getApprovalStatus()).isEqualTo(ApprovalStatus.PENDING);
+            assertThat(result.isRequiresApproval()).isTrue();
+        }
+
+        @Test
+        @DisplayName("a different local user with the same email: 409, nothing saved")
+        void emailTakenByAnotherUser() {
+            when(userRepository.findById(keycloakUserId)).thenReturn(Optional.empty());
+            when(userRepository.existsByEmail("taken@test.com")).thenReturn(true);
+
+            assertThatThrownBy(() -> service.claimExistingAccount(keycloakUserId, "taken@test.com", "X"))
+                    .isInstanceOf(EmailAlreadyInUseException.class);
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("calling it again for a user that already exists changes nothing")
+        void idempotent() {
+            User existing = new User();
+            existing.setId(keycloakUserId);
+            existing.setApprovalStatus(ApprovalStatus.APPROVED);
+            when(userRepository.findById(keycloakUserId)).thenReturn(Optional.of(existing));
+
+            service.claimExistingAccount(keycloakUserId, "a@test.com", "A");
+
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("a token without an email is refused")
+        void noEmail() {
+            assertThatThrownBy(() -> service.claimExistingAccount(keycloakUserId, " ", "A"))
+                    .isInstanceOf(RegistrationException.class);
         }
     }
 

@@ -88,6 +88,11 @@ public class UserAccessFilter extends OncePerRequestFilter {
         }
 
         User user = userRepository.findById(userId).orElse(null);
+        if (user == null && isClaimAccount(request)) {
+            // the one call an unprovisioned account may make: it creates the missing record
+            filterChain.doFilter(request, response);
+            return;
+        }
         if (user == null) {
             log.warn("User not found in database: userId={}", userId);
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User not provisioned in system");
@@ -125,6 +130,15 @@ public class UserAccessFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    static boolean isClaimAccount(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String context = request.getContextPath();
+        if (context != null && !context.isEmpty() && path.startsWith(context)) {
+            path = path.substring(context.length());
+        }
+        return "POST".equals(request.getMethod()) && "/api/v1/auth/claim-account".equals(path);
     }
 
     static boolean isGated(HttpServletRequest request) {
