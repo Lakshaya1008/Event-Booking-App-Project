@@ -129,6 +129,14 @@ public class UserAccessFilter extends OncePerRequestFilter {
 
     static boolean isGated(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return UNGATED_PATHS.stream().noneMatch(path::startsWith);
+        String context = request.getContextPath();
+        if (context != null && !context.isEmpty() && path.startsWith(context)) {
+            path = path.substring(context.length());
+        }
+        final String p = path;
+        // match whole path segments: "/api/v1/auth" must not also match "/api/v1/authors"
+        // ('.' still allowed so "/swagger-ui.html" and "/v3/api-docs.yaml" stay ungated)
+        return UNGATED_PATHS.stream().noneMatch(u -> p.startsWith(u)
+                && (p.length() == u.length() || "/.".indexOf(p.charAt(u.length())) >= 0));
     }
 }
