@@ -73,7 +73,7 @@ mvn test                          # H2 for most tests; PostgreSQL tests are skip
 REQUIRE_PG=true mvn verify        # everything, PostgreSQL tests included; a PG test that cannot start FAILS
 ```
 
-PostgreSQL tests start `postgres:16` with Testcontainers. Without Docker, point them at an empty database with `TEST_PG_URL`, `TEST_PG_USER` and `TEST_PG_PASSWORD`. CI runs `REQUIRE_PG=true mvn verify` on every push and pull request and publishes the counts and coverage in the run summary.
+PostgreSQL tests start `postgres:16.16` with Testcontainers. Without Docker, point them at an empty database with `TEST_PG_URL`, `TEST_PG_USER` and `TEST_PG_PASSWORD`. CI runs `REQUIRE_PG=true mvn verify` on every push and pull request and publishes the counts and coverage in the run summary.
 
 ### Results
 
