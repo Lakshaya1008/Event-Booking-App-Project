@@ -192,4 +192,36 @@ class MigrationUpgradePostgresTest {
             assertThat(list(s, "select conname from pg_constraint where conname = 'audit_logs_action_check'")).isEmpty();
         }
     }
+
+    @Test
+    @DisplayName("demo seed: loads on top of the real migrations and its user ids match the Keycloak realm file")
+    void demoSeedMatchesRealm() throws Exception {
+        String url = newDatabase();
+        Flyway.configure()
+                .dataSource(url, postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration", "classpath:db/demo")
+                .placeholderReplacement(false)
+                .load().migrate();
+
+        java.util.Set<String> realmIds = new java.util.TreeSet<>();
+        var realm = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+                java.nio.file.Files.readString(java.nio.file.Path.of("..", "..", "deploy", "keycloak",
+                        "event-ticket-platform-realm.json")));
+        realm.get("users").forEach(u -> realmIds.add(u.get("id").asText()));
+
+        try (Connection c = connect(url); Statement st = c.createStatement()) {
+            assertThat(list(st, "select id::text from users where email like '%@demo.example' order by id"))
+                    .containsExactlyElementsOf(realmIds);
+            assertThat(realmIds).hasSize(4);
+            assertThat(list(st, "select count(*)::text from events where status = 'PUBLISHED'")).containsExactly("1");
+            assertThat(list(st, "select count(*)::text from ticket_types")).containsExactly("2");
+            assertThat(list(st, "select count(*)::text from user_staffing_events")).containsExactly("1");
+        }
+        // roles in the realm file: one of each, none of them a placeholder password in the file
+        java.util.List<String> roles = new java.util.ArrayList<>();
+        realm.get("users").forEach(u -> roles.add(u.get("realmRoles").get(0).asText()));
+        assertThat(roles).containsExactlyInAnyOrder("ADMIN", "ORGANIZER", "STAFF", "ATTENDEE");
+        realm.get("users").forEach(u -> assertThat(u.get("credentials").get(0).get("value").asText())
+                .as("the demo password comes from the environment, not from the file").isEqualTo("${DEMO_PASSWORD}"));
+    }
 }
