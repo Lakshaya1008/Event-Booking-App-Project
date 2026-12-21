@@ -86,11 +86,19 @@ jobs:
         if: failure()
         run: |
           set +e
-          M=$(curl -s -d grant_type=password -d client_id=admin-cli -d username=admin -d "password=$KEYCLOAK_ADMIN_PASSWORD" http://localhost:9090/realms/master/protocol/openid-connect/token | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
-          echo "master admin -> users/count of the app realm:"; curl -s -i -H "Authorization: Bearer $M" http://localhost:9090/admin/realms/event-ticket-platform/users/count | sed -n '1p;$p'
-          S=$(curl -s -d grant_type=client_credentials -d client_id=event-booking-backend -d "client_secret=$BACKEND_CLIENT_SECRET" http://localhost:9090/realms/event-ticket-platform/protocol/openid-connect/token | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
-          echo "service account via localhost:9090 -> users/count:"; curl -s -i -H "Authorization: Bearer $S" http://localhost:9090/admin/realms/event-ticket-platform/users/count | sed -n '1p;$p'
-          echo "service account token issuer: $(echo $S | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | sed 's/.*"iss":"\([^"]*\)".*/\1/')"
+          payload() { echo "$1" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | cut -c1-600; echo; }
+          tok() { sed 's/.*"access_token":"\([^"]*\)".*/\1/'; }
+          M=$(curl -s -d grant_type=password -d client_id=admin-cli -d username=admin -d "password=$KEYCLOAK_ADMIN_PASSWORD" http://localhost:9090/realms/master/protocol/openid-connect/token | tok)
+          echo "== master admin (password grant) token:"; payload "$M"
+          echo "-> users/count of the app realm:"; curl -s -i -H "Authorization: Bearer $M" http://localhost:9090/admin/realms/event-ticket-platform/users/count | sed -n '1p;$p'; echo
+          S=$(curl -s -d grant_type=client_credentials -d client_id=event-booking-backend -d "client_secret=$BACKEND_CLIENT_SECRET" http://localhost:9090/realms/master/protocol/openid-connect/token | tok)
+          echo "== service account (master realm, client credentials) token:"; payload "$S"
+          echo "-> users/count of the app realm:"; curl -s -i -H "Authorization: Bearer $S" http://localhost:9090/admin/realms/event-ticket-platform/users/count | sed -n '1p;$p'; echo
+          echo "== service account client in master realm:"
+          curl -s -H "Authorization: Bearer $M" "http://localhost:9090/admin/realms/master/clients?clientId=event-booking-backend" | cut -c1-900; echo
+          echo "== its service account user's role mappings:"
+          UID_=$(curl -s -H "Authorization: Bearer $M" "http://localhost:9090/admin/realms/master/users?username=service-account-event-booking-backend" | sed 's/.*"id":"\([^"]*\)".*/\1/')
+          curl -s -H "Authorization: Bearer $M" "http://localhost:9090/admin/realms/master/users/$UID_/role-mappings" | cut -c1-900; echo
 
       - name: Logs of the stack (on failure)
         if: failure()
