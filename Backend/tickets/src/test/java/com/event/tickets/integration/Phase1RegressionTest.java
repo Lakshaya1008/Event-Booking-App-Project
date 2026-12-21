@@ -5,7 +5,22 @@ import com.event.tickets.domain.UpdateEventRequest;
 import com.event.tickets.domain.UpdateTicketTypeRequest;
 import com.event.tickets.exceptions.InvalidBusinessStateException;
 import com.event.tickets.services.EmailService;
+import com.event.tickets.domain.dtos.CreateDiscountRequestDto;
+import com.event.tickets.domain.entities.Discount;
+import com.event.tickets.domain.entities.DiscountType;
+import com.event.tickets.domain.entities.TicketValidationStatusEnum;
+import com.event.tickets.exceptions.DiscountAlreadyExistsException;
+import com.event.tickets.exceptions.TicketTypeNotFoundException;
+import com.event.tickets.repositories.TicketValidationRepository;
+import com.event.tickets.services.DiscountService;
+import com.event.tickets.services.TicketValidationService;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import com.event.tickets.domain.entities.ApprovalStatus;
 import com.event.tickets.domain.entities.Event;
 import com.event.tickets.domain.entities.EventStatusEnum;
@@ -71,6 +86,9 @@ class Phase1RegressionTest {
     @Autowired private EventService eventService;
     @Autowired private EventMapper eventMapper;
     @Autowired private EventStaffService eventStaffService;
+    @Autowired private DiscountService discountService;
+    @Autowired private TicketValidationService ticketValidationService;
+    @Autowired private TicketValidationRepository ticketValidationRepository;
 
     @MockitoBean private KeycloakAdminService keycloakAdminService;
     @MockitoBean private EmailService emailService;
@@ -223,6 +241,84 @@ class Phase1RegressionTest {
                 updateRequest(EventStatusEnum.PUBLISHED, null, 0)))
                 .isInstanceOf(InvalidBusinessStateException.class)
                 .hasMessageContaining("already sold");
+    }
+
+    private CreateDiscountRequestDto discountRequest(Boolean active) {
+        CreateDiscountRequestDto request = new CreateDiscountRequestDto();
+        request.setDiscountType(DiscountType.PERCENTAGE);
+        request.setValue(new BigDecimal("10"));
+        request.setValidFrom(LocalDateTime.now().plusHours(1));
+        request.setValidTo(LocalDateTime.now().plusDays(5));
+        request.setActive(active);
+        return request;
+    }
+
+    @Test
+    @DisplayName("An organizer can't reach another organizer's discounts through their own event")
+    void discountsRequireTicketTypeOfOwnEvent() {
+        Discount discount = discountService.createDiscount(organizerId, eventId, ticketTypeId, discountRequest(true));
+
+        User otherOrganizer = saveUser("other-org");
+        Event otherEvent = new Event();
+        otherEvent.setName("Other " + UUID.randomUUID());
+        otherEvent.setVenue("Elsewhere");
+        otherEvent.setStatus(EventStatusEnum.DRAFT);
+        otherEvent.setOrganizer(otherOrganizer);
+        UUID otherEventId = eventRepository.save(otherEvent).getId();
+        UUID otherId = otherOrganizer.getId();
+
+        assertThatThrownBy(() -> discountService.listDiscounts(otherId, otherEventId, ticketTypeId))
+                .isInstanceOf(TicketTypeNotFoundException.class);
+        assertThatThrownBy(() -> discountService.getDiscount(otherId, otherEventId, ticketTypeId, discount.getId()))
+                .isInstanceOf(TicketTypeNotFoundException.class);
+        assertThatThrownBy(() -> discountService.deleteDiscount(otherId, otherEventId, ticketTypeId, discount.getId()))
+                .isInstanceOf(TicketTypeNotFoundException.class);
+        assertThatThrownBy(() -> discountService.updateDiscount(
+                otherId, otherEventId, ticketTypeId, discount.getId(), discountRequest(true)))
+                .isInstanceOf(TicketTypeNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("Creating a second discount without 'active' is refused while one is active")
+    void duplicateDiscountRefusedWhenActiveOmitted() {
+        discountService.createDiscount(organizerId, eventId, ticketTypeId, discountRequest(null));
+
+        assertThatThrownBy(() ->
+                discountService.createDiscount(organizerId, eventId, ticketTypeId, discountRequest(null)))
+                .isInstanceOf(DiscountAlreadyExistsException.class);
+    }
+
+    @Test
+    @DisplayName("Two simultaneous scans of one ticket: exactly one succeeds")
+    void concurrentScansAdmitOnce() throws Exception {
+        when(keycloakAdminService.getUserRoles(organizerId)).thenReturn(List.of("ORGANIZER"));
+
+        int scanners = 2;
+        ExecutorService pool = Executors.newFixedThreadPool(scanners);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Boolean>> results = new ArrayList<>();
+        for (int i = 0; i < scanners; i++) {
+            results.add(pool.submit(() -> {
+                start.await();
+                try {
+                    ticketValidationService.validateTicketManually(organizerId, ticketId);
+                    return true;
+                } catch (InvalidBusinessStateException alreadyUsed) {
+                    return false;
+                }
+            }));
+        }
+        start.countDown();
+        int admitted = 0;
+        for (Future<Boolean> result : results) {
+            if (result.get(30, TimeUnit.SECONDS)) admitted++;
+        }
+        pool.shutdown();
+
+        assertThat(admitted).isEqualTo(1);
+        assertThat(ticketValidationRepository.findByTicketId(ticketId))
+                .filteredOn(v -> v.getStatus() == TicketValidationStatusEnum.VALID)
+                .hasSize(1);
     }
 
     @Test

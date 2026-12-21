@@ -113,6 +113,13 @@ class TicketValidationServiceImplTest {
     @DisplayName("validateTicketByQrCode")
     class ValidateByQrCode {
 
+        @BeforeEach
+        void stubLockedTicketLookup() {
+            // The QR path now re-loads the QR code's ticket with a row lock.
+            lenient().when(ticketRepository.findByIdForUpdate(ticketId))
+                    .thenReturn(Optional.of(purchasedTicket));
+        }
+
         @Test
         @DisplayName("happy path — returns VALID TicketValidation and transitions ticket to VALIDATED")
         void happyPath_returnsValidAndTransitionsStatus() {
@@ -189,7 +196,7 @@ class TicketValidationServiceImplTest {
         @DisplayName("happy path — returns VALID and transitions ticket to VALIDATED")
         void happyPath_returnsValidAndTransitionsStatus() {
             when(userRepository.findById(validatorId)).thenReturn(Optional.of(validator));
-            when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(purchasedTicket));
+            when(ticketRepository.findByIdForUpdate(ticketId)).thenReturn(Optional.of(purchasedTicket));
             doNothing().when(authorizationService).requireOrganizerOrStaffAccess(validatorId, event);
             when(ticketValidationRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(ticketRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -209,7 +216,7 @@ class TicketValidationServiceImplTest {
         @DisplayName("ticket not found — throws TicketNotFoundException")
         void ticketNotFound_throwsException() {
             when(userRepository.findById(validatorId)).thenReturn(Optional.of(validator));
-            when(ticketRepository.findById(ticketId)).thenReturn(Optional.empty());
+            when(ticketRepository.findByIdForUpdate(ticketId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.validateTicketManually(validatorId, ticketId))
                     .isInstanceOf(TicketNotFoundException.class);
@@ -221,7 +228,7 @@ class TicketValidationServiceImplTest {
             purchasedTicket.setStatus(TicketStatusEnum.CANCELLED);
 
             when(userRepository.findById(validatorId)).thenReturn(Optional.of(validator));
-            when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(purchasedTicket));
+            when(ticketRepository.findByIdForUpdate(ticketId)).thenReturn(Optional.of(purchasedTicket));
             doNothing().when(authorizationService).requireOrganizerOrStaffAccess(validatorId, event);
 
             assertThatThrownBy(() -> service.validateTicketManually(validatorId, ticketId))
@@ -245,7 +252,7 @@ class TicketValidationServiceImplTest {
             purchasedTicket.setStatus(TicketStatusEnum.VALIDATED);
 
             when(userRepository.findById(validatorId)).thenReturn(Optional.of(validator));
-            when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(purchasedTicket));
+            when(ticketRepository.findByIdForUpdate(ticketId)).thenReturn(Optional.of(purchasedTicket));
             doNothing().when(authorizationService).requireOrganizerOrStaffAccess(validatorId, event);
 
             assertThatThrownBy(() -> service.validateTicketManually(validatorId, ticketId))
@@ -263,7 +270,7 @@ class TicketValidationServiceImplTest {
             purchasedTicket.setStatus(TicketStatusEnum.PURCHASED);
 
             when(userRepository.findById(validatorId)).thenReturn(Optional.of(validator));
-            when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(purchasedTicket));
+            when(ticketRepository.findByIdForUpdate(ticketId)).thenReturn(Optional.of(purchasedTicket));
             doNothing().when(authorizationService).requireOrganizerOrStaffAccess(validatorId, event);
             // FIX: service calls existsByTicketIdAndStatus() — NOT ticket.getValidations().
             // Stub the repository method to simulate a prior VALID scan already in the DB.
@@ -287,7 +294,7 @@ class TicketValidationServiceImplTest {
             purchasedTicket.setValidations(new ArrayList<>());
 
             when(userRepository.findById(validatorId)).thenReturn(Optional.of(validator));
-            when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(purchasedTicket));
+            when(ticketRepository.findByIdForUpdate(ticketId)).thenReturn(Optional.of(purchasedTicket));
             doNothing().when(authorizationService).requireOrganizerOrStaffAccess(validatorId, event);
             when(ticketValidationRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(ticketRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

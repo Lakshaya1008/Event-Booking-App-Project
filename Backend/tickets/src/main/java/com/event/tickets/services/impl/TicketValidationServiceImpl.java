@@ -63,7 +63,10 @@ public class TicketValidationServiceImpl implements TicketValidationService {
             QrCode qrCode = qrCodeRepository.findByIdAndStatus(qrCodeId, QrCodeStatusEnum.ACTIVE)
                     .orElseThrow(() -> new QrCodeNotFoundException(
                             String.format("QR Code with ID %s was not found or is not active", qrCodeId)));
-            Ticket ticket = qrCode.getTicket();
+            // Lock the ticket row before reading its status, so two scans of the same code at
+            // once can't both see PURCHASED; the second waits and then sees VALIDATED.
+            Ticket ticket = ticketRepository.findByIdForUpdate(qrCode.getTicket().getId())
+                    .orElseThrow(TicketNotFoundException::new);
             Event event = ticket.getTicketType().getEvent();
             authorizationService.requireOrganizerOrStaffAccess(userId, event);
             TicketValidation result = validateTicket(ticket, TicketValidationMethod.QR_SCAN, validator);
@@ -82,7 +85,8 @@ public class TicketValidationServiceImpl implements TicketValidationService {
         User validator = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
         try {
-            Ticket ticket = ticketRepository.findById(ticketId)
+            // Locked for the same reason as the QR path.
+            Ticket ticket = ticketRepository.findByIdForUpdate(ticketId)
                     .orElseThrow(TicketNotFoundException::new);
             Event event = ticket.getTicketType().getEvent();
             authorizationService.requireOrganizerOrStaffAccess(userId, event);

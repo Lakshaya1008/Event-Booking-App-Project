@@ -8,8 +8,10 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -49,6 +51,11 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
     );
 
     int countByTicketTypeIdAndPurchaserId(UUID ticketTypeId, UUID purchaserId);
+
+    /** Loads a ticket with a row lock held until the transaction ends (used when scanning). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.id = :id")
+    Optional<Ticket> findByIdForUpdate(@Param("id") UUID id);
 
     // Load the ticket type with each ticket: responses are mapped after the
     // transaction ends (open-in-view=false), so lazy links would fail there.

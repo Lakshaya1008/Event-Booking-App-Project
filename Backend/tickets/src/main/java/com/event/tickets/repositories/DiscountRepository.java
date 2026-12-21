@@ -57,5 +57,19 @@ public interface DiscountRepository extends JpaRepository<Discount, UUID> {
             @Param("now") LocalDateTime now
     );
 
+    /** Same as above, ignoring the discount being updated. */
+    @Query("""
+      SELECT COUNT(d) > 0 FROM Discount d
+      WHERE d.ticketType.id = :ticketTypeId
+      AND d.id <> :excludedId
+      AND d.active = true
+      AND d.validTo > :now
+      """)
+    boolean existsOtherActiveDiscountForTicketType(
+            @Param("ticketTypeId") UUID ticketTypeId,
+            @Param("now") LocalDateTime now,
+            @Param("excludedId") UUID excludedId
+    );
+
     List<Discount> findByCreatedByOrderByCreatedAtDesc(UUID organizerId);
 }
