@@ -40,11 +40,17 @@ class NoFallbackPasswordsTest {
     @DisplayName("no real-looking credentials anywhere in tracked config, scripts or docs")
     void noKnownCredentialsAnywhere() throws Exception {
         Path repoRoot = Path.of("..", "..").normalize();
-        Process git = new ProcessBuilder("git", "-C", repoRoot.toString(), "ls-files")
-                .redirectErrorStream(true).start();
-        List<String> files = new String(git.getInputStream().readAllBytes()).lines().toList();
-        git.waitFor();
-        if (files.isEmpty()) return; // not a git checkout (e.g. a source archive)
+        List<String> files;
+        try {
+            Process git = new ProcessBuilder("git", "-C", repoRoot.toString(), "ls-files").start();
+            files = new String(git.getInputStream().readAllBytes()).lines().toList();
+            // a non-zero exit (not a git checkout, e.g. a source archive) must skip, not pass silently
+            org.junit.jupiter.api.Assumptions.assumeTrue(git.waitFor() == 0 && !files.isEmpty(),
+                    "not a git checkout, nothing to scan");
+        } catch (java.io.IOException e) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, "git is not available: " + e.getMessage());
+            return;
+        }
 
         List<String> hits = new java.util.ArrayList<>();
         for (String f : files) {
