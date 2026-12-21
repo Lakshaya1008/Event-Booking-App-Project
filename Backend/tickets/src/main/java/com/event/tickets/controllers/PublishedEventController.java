@@ -10,13 +10,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Public, read-only view of PUBLISHED events. No login needed (see SecurityConfig).
+ */
 @RestController
 @RequestMapping(path = "/api/v1/published-events")
 @RequiredArgsConstructor
@@ -26,7 +28,6 @@ public class PublishedEventController {
     private final EventMapper eventMapper;
 
     @GetMapping
-    @PreAuthorize("hasRole('ATTENDEE') or hasRole('ORGANIZER') or hasRole('STAFF')")
     public ResponseEntity<Page<ListPublishedEventResponseDto>> listPublishedEvents(
             @RequestParam(required = false) String q,
             Pageable pageable) {
@@ -44,7 +45,6 @@ public class PublishedEventController {
     }
 
     @GetMapping(path = "/{eventId}")
-    @PreAuthorize("hasRole('ATTENDEE') or hasRole('ORGANIZER') or hasRole('STAFF')")
     public ResponseEntity<GetPublishedEventDetailsResponseDto> getPublishedEventDetails(
             @PathVariable UUID eventId
     ) {

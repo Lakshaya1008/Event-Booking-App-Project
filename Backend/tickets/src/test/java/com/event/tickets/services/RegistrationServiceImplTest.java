@@ -172,6 +172,25 @@ class RegistrationServiceImplTest {
     class InviteCodePendingPath {
 
         @Test
+        @DisplayName("welcome email is told approval is required (it used to say pending for everyone)")
+        void organizerInvite_emailSaysApprovalRequired() {
+            InviteCode inviteCode = pendingInviteCode("ORGANIZER", null);
+            request.setInviteCode("ABCD-EFGH-IJKL-MNOP");
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+            when(inviteCodeRepository.findByCodeForUpdate("ABCD-EFGH-IJKL-MNOP")).thenReturn(Optional.of(inviteCode));
+            when(keycloakAdminService.getUserIdByEmail(anyString())).thenReturn(null);
+            when(keycloakAdminService.createUser(any(), any(), any())).thenReturn(keycloakUserId);
+            doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
+            when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
+
+            service.register(request);
+
+            verify(emailService).sendRegistrationEmail("newuser@test.com", "New User", true);
+        }
+
+        @Test
         @DisplayName("ORGANIZER invite → PENDING, Keycloak NOT activated at registration")
         void organizerInvite_isPending_notActivated() {
             InviteCode inviteCode = pendingInviteCode("ORGANIZER", null);

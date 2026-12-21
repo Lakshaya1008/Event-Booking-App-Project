@@ -137,6 +137,19 @@ class TicketTypeServiceImplTest {
         }
 
         @Test
+        @DisplayName("free ticket type: purchase succeeds and never looks up a discount")
+        void freeTicketType_ignoresDiscount() {
+            ticketType.setPrice(java.math.BigDecimal.ZERO);
+
+            List<Ticket> result = service.purchaseTickets(userId, eventId, ticketTypeId, 1);
+
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).getPricePaid()).isEqualByComparingTo("0.00");
+            verify(discountService, org.mockito.Mockito.never()).findActiveDiscount(any());
+            verify(discountService, org.mockito.Mockito.never()).calculateFinalPrice(any(), any());
+        }
+
+        @Test
         @DisplayName("happy path — creates tickets with correct pricing")
         void happyPath_createsTwoTickets() {
             List<Ticket> result = service.purchaseTickets(userId, eventId, ticketTypeId, 2);

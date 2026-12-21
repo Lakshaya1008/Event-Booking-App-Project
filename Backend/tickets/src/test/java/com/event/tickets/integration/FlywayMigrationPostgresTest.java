@@ -44,4 +44,17 @@ class FlywayMigrationPostgresTest extends PostgresIntegrationTest {
                 "select count(*) from users where name = 'SYSTEM'", Integer.class);
         assertThat(systemUsers).isEqualTo(1);
     }
+
+    @Test
+    @DisplayName("qr_codes.qr_value is TEXT and the entity field is not @Lob (it was, which Hibernate reads as oid)")
+    void qrCodeValueIsText() {
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        String type = jdbc.queryForObject(
+                "select data_type from information_schema.columns "
+                        + "where table_name = 'qr_codes' and column_name = 'qr_value'", String.class);
+        assertThat(type).isEqualTo("text");
+        assertThat(com.event.tickets.domain.entities.QrCode.class
+                .getDeclaredFields()).filteredOn(f -> f.getName().equals("value"))
+                .allMatch(f -> !f.isAnnotationPresent(jakarta.persistence.Lob.class));
+    }
 }
