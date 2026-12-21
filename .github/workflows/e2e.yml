@@ -1,0 +1,83 @@
+name: End-to-end
+
+# Starts the real stack with the root docker-compose.yml (PostgreSQL, Keycloak, backend, frontend) and drives
+# it over HTTP and in a browser. No mocks. Takes several minutes (images are built from source).
+on:
+  pull_request:
+  push:
+    branches: ["e2e-mutation/**"]   # throwaway branches used to prove a test goes red when its fix is broken
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Whole system (compose + Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Random passwords for this run only
+        run: |
+          {
+            echo "DB_PASSWORD=$(openssl rand -hex 16)"
+            echo "KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 16)"
+            echo "DEMO_PASSWORD=$(openssl rand -hex 16)"
+          } > .env
+          # same values for the tests (never printed)
+          while IFS= read -r line; do echo "::add-mask::${line#*=}"; echo "$line" >> "$GITHUB_ENV"; done < .env
+
+      - name: Start the stack
+        run: docker compose up -d --build --wait --wait-timeout 900
+
+      - name: Show what is running
+        run: docker compose ps
+
+      - name: Install test dependencies and browser
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run the end-to-end tests
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### End-to-end results"
+            echo '```'
+            docker compose ps
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Logs of the stack (on failure)
+        if: failure()
+        run: docker compose logs --no-color --tail 400
+
+      - name: Upload report and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
