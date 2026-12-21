@@ -10,7 +10,7 @@ import java.util.UUID;
  */
 public interface EmailService {
 
-    void sendRegistrationEmail(String toEmail, String userName);
+    void sendRegistrationEmail(String toEmail, String userName, boolean requiresApproval);
 
     /** Sent to user when admin approves their account. */
     void sendApprovalEmail(String toEmail, String userName);

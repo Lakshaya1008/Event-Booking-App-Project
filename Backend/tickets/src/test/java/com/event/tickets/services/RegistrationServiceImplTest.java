@@ -76,7 +76,7 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             doNothing().when(keycloakAdminService).activateUser(any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
         }
 
         @Test
@@ -123,7 +123,45 @@ class RegistrationServiceImplTest {
         @DisplayName("sends registration email")
         void sendsRegistrationEmail() {
             service.register(request);
-            verify(emailService).sendRegistrationEmail("newuser@test.com", "New User");
+            verify(emailService).sendRegistrationEmail("newuser@test.com", "New User", false);
+        }
+    }
+
+    // ── Existing identity-provider accounts ──────────────────────────────────
+
+    @Nested
+    @DisplayName("Email already has a Keycloak account")
+    class ExistingKeycloakAccount {
+
+        @Test
+        @DisplayName("is refused, and that account is never touched or deleted")
+        void existingKeycloakAccount_isRefusedAndNeverDeleted() {
+            UUID someoneElse = UUID.randomUUID();
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+            when(keycloakAdminService.getUserIdByEmail(anyString())).thenReturn(someoneElse);
+
+            assertThatThrownBy(() -> service.register(request))
+                    .isInstanceOf(EmailAlreadyInUseException.class);
+
+            verify(keycloakAdminService, never()).createUser(any(), any(), any());
+            verify(keycloakAdminService, never()).assignRoleToUser(any(), any());
+            verify(keycloakAdminService, never()).deleteUser(any());
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("an account this request created IS removed when a later step fails")
+        void ownAccount_isRolledBackOnFailure() {
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+            when(keycloakAdminService.getUserIdByEmail(anyString())).thenReturn(null);
+            when(keycloakAdminService.createUser(any(), any(), any())).thenReturn(keycloakUserId);
+            doThrow(new RuntimeException("role failure"))
+                    .when(keycloakAdminService).assignRoleToUser(any(), any());
+
+            assertThatThrownBy(() -> service.register(request))
+                    .isInstanceOf(RegistrationException.class);
+
+            verify(keycloakAdminService, atLeastOnce()).deleteUser(keycloakUserId);
         }
     }
 
@@ -146,7 +184,7 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             RegisterResponseDto result = service.register(request);
 
@@ -184,7 +222,7 @@ class RegistrationServiceImplTest {
             when(eventRepository.findById(eventId)).thenReturn(Optional.of(staffEvent));
             when(eventRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             var response = service.register(request);
 
@@ -214,7 +252,7 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             service.register(request);
 
@@ -307,7 +345,7 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             doNothing().when(keycloakAdminService).activateUser(any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
         }
 
         @Test
