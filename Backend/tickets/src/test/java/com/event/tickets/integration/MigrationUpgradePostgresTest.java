@@ -34,7 +34,7 @@ class MigrationUpgradePostgresTest {
 
     @BeforeAll
     void start() {
-        postgres = new PostgreSQLContainer<>("postgres:16");
+        postgres = new PostgreSQLContainer<>("postgres:16.16");
         postgres.start();
     }
 

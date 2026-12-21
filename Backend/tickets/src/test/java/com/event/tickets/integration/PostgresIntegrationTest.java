@@ -20,7 +20,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
  * Where the database comes from:
  *  - TEST_PG_URL set (e.g. jdbc:postgresql://127.0.0.1:5544/tickets_test, with TEST_PG_USER and
  *    TEST_PG_PASSWORD): that server is used. It must be empty or already migrated.
- *  - otherwise a postgres:16 container is started through Testcontainers (needs Docker; CI has it).
+ *  - otherwise a postgres:16.16 container is started through Testcontainers (needs Docker; CI has it).
  *  - neither available: the tests are skipped, unless REQUIRE_PG=true, which makes them fail instead.
  */
 @SpringBootTest
@@ -34,7 +34,7 @@ public abstract class PostgresIntegrationTest {
 
     private static synchronized PostgreSQLContainer<?> container() {
         if (container == null) {
-            container = new PostgreSQLContainer<>("postgres:16");
+            container = new PostgreSQLContainer<>("postgres:16.16");
             container.start();
         }
         return container;
