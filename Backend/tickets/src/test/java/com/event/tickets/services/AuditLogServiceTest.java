@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,8 +15,6 @@ import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
@@ -61,21 +59,43 @@ class AuditLogServiceTest {
         verify(repository).save(entry);
     }
 
-    @ParameterizedTest(name = "inside a transaction: nothing written until it ends, then written ({0})")
-    @ValueSource(ints = {TransactionSynchronization.STATUS_COMMITTED, TransactionSynchronization.STATUS_ROLLED_BACK})
-    void deferredUntilCompletion(int outcome) {
+    private void startTransaction() {
         TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+    }
+
+    private void endTransaction(int outcome) {
+        var syncs = TransactionSynchronizationManager.getSynchronizations();
+        TransactionSynchronizationManager.setActualTransactionActive(false);
+        TransactionSynchronizationManager.clearSynchronization();
+        syncs.forEach(s -> s.afterCompletion(outcome));
+    }
+
+    @Test
+    @DisplayName("inside a transaction: saved at once in the caller's transaction, and not again after a commit")
+    void savedWithTheAction() {
+        startTransaction();
         AuditLog entry = log();
 
         service.saveAuditLog(entry);
-        verify(repository, never()).save(any());
+        verify(repository, times(1)).save(entry);
 
-        var syncs = TransactionSynchronizationManager.getSynchronizations();
-        TransactionSynchronizationManager.clearSynchronization();
-        syncs.forEach(s -> s.afterCompletion(outcome));
+        endTransaction(TransactionSynchronization.STATUS_COMMITTED);
+        assertThat(service.awaitPendingWrites(Duration.ofSeconds(2))).isTrue();
+        verify(repository, times(1)).save(entry); // nothing queued, nothing to lose after a commit
+    }
+
+    @Test
+    @DisplayName("inside a transaction that rolls back: the failed attempt is written again afterwards")
+    void rolledBackAttemptIsRecorded() {
+        startTransaction();
+        AuditLog entry = log();
+
+        service.saveAuditLog(entry);
+        endTransaction(TransactionSynchronization.STATUS_ROLLED_BACK);
 
         assertThat(service.awaitPendingWrites(Duration.ofSeconds(5))).isTrue();
-        verify(repository).save(entry);
+        verify(repository, times(2)).save(entry); // once inside the rolled-back transaction, once after
     }
 
     @Test

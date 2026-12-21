@@ -154,7 +154,8 @@ public class EventServiceImpl implements EventService {
 
         authorizationService.requireOrganizerAccess(organizerId, id);
 
-        Event existingEvent = eventRepository.findById(id)
+        // Same lock, taken first, as a ticket purchase: sold-ticket counts below cannot change under us.
+        Event existingEvent = eventRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new EventNotFoundException(
                         String.format("Event with ID '%s' does not exist", id)));
 
