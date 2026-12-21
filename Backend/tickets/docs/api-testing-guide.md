@@ -20,7 +20,7 @@ This guide is for **manual and automated API testing** with:
 ### 2.1 Start dependencies (Postgres, Keycloak)
 
 ```powershell
-Set-Location "C:\Users\LAKSHAYA\Desktop\CODING\java\Projects\project 2 Event booking App\Event-Booking-App-Project - new\Backend\tickets"
+# Run from the repository root (docker-compose.yml lives there; fill in .env first, see README.md)
 docker compose up -d db keycloak
 ```
 
