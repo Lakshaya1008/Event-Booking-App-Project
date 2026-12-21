@@ -124,8 +124,8 @@ public class RateLimitingFilter implements Filter {
     /**
      * The address of the client as the servlet container sees it. X-Forwarded-For is NOT read
      * here: any caller can send that header and would get a fresh bucket per request. Behind a
-     * trusted proxy, server.forward-headers-strategy=native makes the container resolve the real
-     * client address (from trusted proxies only) into getRemoteAddr().
+     * proxy that you list in server.tomcat.remoteip.internal-proxies, server.forward-headers-strategy=native
+     * makes the container resolve the real client address into getRemoteAddr() (see application.properties).
      */
     private String getClientIP(HttpServletRequest request) {
         return request.getRemoteAddr();
