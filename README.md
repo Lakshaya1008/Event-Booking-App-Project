@@ -54,6 +54,10 @@ docker compose up --build
 
 Demo accounts, all with your `DEMO_PASSWORD`: `admin@demo.example`, `organizer@demo.example`, `staff@demo.example`, `attendee@demo.example`. A published event ("Open Air Jazz Night", two ticket types, staff assigned) is already there. The `demo` profile that adds this data is for local runs only.
 
+Passwords are only read the first time. If you change `KEYCLOAK_ADMIN_PASSWORD` or `DEMO_PASSWORD` in `.env` later, run `docker compose down -v` first (this deletes the Keycloak and database volumes), otherwise Keycloak keeps the old values and the backend can no longer log in to it.
+
+This stack is for local use: it runs the backend with the `demo` profile instead of `prod` (so error messages and health details are returned to clients and there is no rate limiting), all demo accounts share one password (one is ADMIN), and the demo client allows the password grant for the API testing guide. Do not expose it to a network.
+
 Nothing has a default password: compose refuses to start with a blank value, and the app refuses to start without `DB_PASSWORD` and `KEYCLOAK_ADMIN_PASSWORD`.
 
 ### Without Docker for the app
