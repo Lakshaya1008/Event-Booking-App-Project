@@ -80,6 +80,10 @@ services:
       # ... and where the backend fetches the signing keys from (reachable inside the compose network).
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/event-ticket-platform/protocol/openid-connect/certs
       CORS_ALLOWED_ORIGINS: http://localhost:3000
+      # Trust forwarded client addresses from the frontend (nginx) container only, so the rate limiter
+      # sees real clients through the web app but a caller of port 8081 cannot choose its own address.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: 172\.30\.0\.10
       MAIL_ENABLED: "false"
       BREVO_API_KEY: not-used-when-mail-is-disabled
       TZ: UTC
@@ -104,6 +108,15 @@ services:
       - backend
     ports:
       - "3000:80"
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   postgres-data:
