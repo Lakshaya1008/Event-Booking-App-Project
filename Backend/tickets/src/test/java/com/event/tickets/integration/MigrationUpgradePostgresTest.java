@@ -147,6 +147,12 @@ class MigrationUpgradePostgresTest {
                     .as("the row without a timestamp counts as the oldest").containsExactly("VALID");
             assertThat(list(s, "select count(*)::text from ticket_validations where ticket_id = '" + ticket
                     + "' and status = 'INVALID'")).containsExactly("2");
+            assertThat(list(s, "select count(*)::text from ticket_validation_demotions where ticket_id = '" + ticket + "'"))
+                    .as("every demoted scan is recorded").containsExactly("2");
+            assertThat(list(s, "select previous_status from ticket_validation_demotions where validation_id = '" + second + "'"))
+                    .containsExactly("VALID");
+            assertThat(list(s, "select distinct kept_validation_id::text from ticket_validation_demotions where ticket_id = '" + ticket + "'"))
+                    .as("the record names the scan that stayed VALID").containsExactly(third.toString());
         }
     }
 
