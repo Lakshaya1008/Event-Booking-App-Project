@@ -1,0 +1,195 @@
+package com.event.tickets.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.testcontainers.containers.PostgreSQLContainer;
+
+/**
+ * Upgrades an OLD database (schema at V7, with data written the old way) to the latest version and
+ * checks what V8 to V11 do to it. FlywayMigrationPostgresTest only covers a fresh database.
+ * Each test uses its own empty container database so they cannot affect each other.
+ */
+@DisplayName("Flyway upgrade from V7 on real PostgreSQL")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ExtendWith(PostgresIntegrationTest.PostgresAvailable.class)
+class MigrationUpgradePostgresTest {
+
+    private PostgreSQLContainer<?> postgres;
+    private int dbCounter;
+
+    @BeforeAll
+    void start() {
+        postgres = new PostgreSQLContainer<>("postgres:16");
+        postgres.start();
+    }
+
+    @AfterAll
+    void stop() {
+        if (postgres != null) postgres.stop();
+    }
+
+    private String newDatabase() throws Exception {
+        String name = "upgrade_" + (++dbCounter);
+        try (Connection c = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+             Statement s = c.createStatement()) {
+            s.execute("create database " + name);
+        }
+        return postgres.getJdbcUrl().replaceAll("/[^/?]+(\\?|$)", "/" + name + "$1");
+    }
+
+    private Flyway flyway(String url, String target) {
+        return Flyway.configure()
+                .dataSource(url, postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .placeholderReplacement(false)
+                .target(target)
+                .load();
+    }
+
+    private Connection connect(String url) throws Exception {
+        return DriverManager.getConnection(url, postgres.getUsername(), postgres.getPassword());
+    }
+
+    private static List<String> list(Statement s, String sql) throws Exception {
+        List<String> out = new ArrayList<>();
+        try (ResultSet rs = s.executeQuery(sql)) {
+            while (rs.next()) out.add(rs.getString(1));
+        }
+        return out;
+    }
+
+    /** Inserts a ticket (with its owner chain) and returns the ticket id. */
+    private UUID insertTicket(Statement s) throws Exception {
+        UUID user = UUID.randomUUID(), event = UUID.randomUUID(), type = UUID.randomUUID(), ticket = UUID.randomUUID();
+        s.execute("insert into users (id, name, email, approval_status, created_at, updated_at) values ('" + user
+                + "', 'u', 'u-" + user + "@t.com', 'APPROVED', now(), now())");
+        s.execute("insert into events (id, name, venue, status, organizer_id, created_at, updated_at) values ('" + event
+                + "', 'e', 'v', 'PUBLISHED', '" + user + "', now(), now())");
+        s.execute("insert into ticket_types (id, name, price, total_available, event_id, created_at, updated_at) values ('"
+                + type + "', 't', 10, 5, '" + event + "', now(), now())");
+        s.execute("insert into tickets (id, status, ticket_type_id, purchaser_id, created_at, updated_at) values ('"
+                + ticket + "', 'PURCHASED', '" + type + "', '" + user + "', now(), now())");
+        return ticket;
+    }
+
+    @Test
+    @DisplayName("V8: users with NULL approval status become APPROVED; unknown values are refused afterwards")
+    void v8ApprovalConstraints() throws Exception {
+        String url = newDatabase();
+        flyway(url, "7").migrate();
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            s.execute("insert into users (id, name, email, approval_status) values ('" + UUID.randomUUID()
+                    + "', 'old', 'old@t.com', null)");
+        }
+
+        flyway(url, "latest").migrate();
+
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            assertThat(list(s, "select approval_status from users where email = 'old@t.com'")).containsExactly("APPROVED");
+            assertThat(list(s, "select created_at is not null from users where email = 'old@t.com'")).containsExactly("t");
+            assertThatThrownBy(() -> s.execute("insert into users (id, name, email, approval_status) values ('"
+                    + UUID.randomUUID() + "', 'x', 'x@t.com', 'BANNED')")).hasMessageContaining("users_approval_status_check");
+            assertThatThrownBy(() -> s.execute("insert into users (id, name, email, approval_status) values ('"
+                    + UUID.randomUUID() + "', 'y', 'y@t.com', null)")).hasMessageContaining("approval_status");
+        }
+    }
+
+    @Test
+    @DisplayName("V9: the five foreign-key indexes exist")
+    void v9Indexes() throws Exception {
+        String url = newDatabase();
+        flyway(url, "latest").migrate();
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            assertThat(list(s, "select indexname from pg_indexes where schemaname = 'public'"))
+                    .contains("idx_tickets_ticket_type_id", "idx_tickets_purchaser_id", "idx_ticket_types_event_id",
+                            "idx_qr_codes_ticket_id", "idx_ticket_validations_ticket_id");
+        }
+    }
+
+    @Test
+    @DisplayName("V10: old duplicate VALID scans keep the earliest and the upgrade succeeds")
+    void v10DemotesOldDuplicates() throws Exception {
+        String url = newDatabase();
+        flyway(url, "9").migrate();
+        UUID ticket;
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID(), third = UUID.randomUUID();
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            ticket = insertTicket(s);
+            s.execute("insert into ticket_validations (id, ticket_id, status, validation_method, validated_at) values ('" + second
+                    + "', '" + ticket + "', 'VALID', 'QR_SCAN', timestamp '2026-01-01 10:00:05')");
+            s.execute("insert into ticket_validations (id, ticket_id, status, validation_method, validated_at) values ('" + first
+                    + "', '" + ticket + "', 'VALID', 'QR_SCAN', timestamp '2026-01-01 10:00:00')");
+            s.execute("insert into ticket_validations (id, ticket_id, status, validation_method, validated_at) values ('" + third
+                    + "', '" + ticket + "', 'VALID', 'MANUAL', null)");
+        }
+
+        flyway(url, "latest").migrate();
+
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            assertThat(list(s, "select id::text from ticket_validations where ticket_id = '" + ticket
+                    + "' and status = 'VALID'")).as("only one VALID is left").hasSize(1);
+            assertThat(list(s, "select status from ticket_validations where id = '" + third + "'"))
+                    .as("the row without a timestamp counts as the oldest").containsExactly("VALID");
+            assertThat(list(s, "select count(*)::text from ticket_validations where ticket_id = '" + ticket
+                    + "' and status = 'INVALID'")).containsExactly("2");
+        }
+    }
+
+    @Test
+    @DisplayName("V10: the database refuses a second VALID scan but allows any number of INVALID ones")
+    void v10UniqueIndex() throws Exception {
+        String url = newDatabase();
+        flyway(url, "latest").migrate();
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            UUID ticket = insertTicket(s);
+            s.execute("insert into ticket_validations (id, ticket_id, status, validation_method, validated_at) values ('"
+                    + UUID.randomUUID() + "', '" + ticket + "', 'VALID', 'QR_SCAN', now())");
+
+            assertThatThrownBy(() -> s.execute("insert into ticket_validations (id, ticket_id, status, validation_method, validated_at) values ('"
+                    + UUID.randomUUID() + "', '" + ticket + "', 'VALID', 'MANUAL', now())"))
+                    .hasMessageContaining("uq_ticket_validations_one_valid_per_ticket");
+
+            for (int i = 0; i < 3; i++) {
+                s.execute("insert into ticket_validations (id, ticket_id, status, validation_method, validated_at) values ('"
+                        + UUID.randomUUID() + "', '" + ticket + "', 'INVALID', 'QR_SCAN', now())");
+            }
+            assertThat(list(s, "select count(*)::text from ticket_validations where ticket_id = '" + ticket + "'"))
+                    .containsExactly("4");
+
+            UUID other = insertTicket(s);
+            s.execute("insert into ticket_validations (id, ticket_id, status, validation_method, validated_at) values ('"
+                    + UUID.randomUUID() + "', '" + other + "', 'VALID', 'QR_SCAN', now())");
+        }
+    }
+
+    @Test
+    @DisplayName("V11: an old audit action check constraint is dropped")
+    void v11DropsAuditCheck() throws Exception {
+        String url = newDatabase();
+        flyway(url, "10").migrate();
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            s.execute("alter table audit_logs add constraint audit_logs_action_check check (action in ('ONLY_THIS'))");
+        }
+
+        flyway(url, "latest").migrate();
+
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            assertThat(list(s, "select conname from pg_constraint where conname = 'audit_logs_action_check'")).isEmpty();
+        }
+    }
+}
