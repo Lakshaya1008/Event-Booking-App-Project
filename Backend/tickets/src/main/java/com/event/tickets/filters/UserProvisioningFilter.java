@@ -79,7 +79,7 @@ public class UserProvisioningFilter extends OncePerRequestFilter {
             try {
                 exists = keycloakAdminService.userExists(userId);
             } catch (Exception e) {
-                response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Failed to verify identity");
+                response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, "Identity service unavailable, try again shortly");
                 return;
             }
 
