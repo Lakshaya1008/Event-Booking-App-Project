@@ -306,4 +306,31 @@ class Phase1ApiTest {
         assertThat(code).isBetween(400, 422);
         assertThat(ticketTypeRepository.findById(ticketType.getId()).orElseThrow().getTotalAvailable()).isEqualTo(100);
     }
+
+    // ── account that exists only in Keycloak ──────────────────────────────────
+
+    @Test
+    @DisplayName("a Keycloak-only account can link itself with its own token, and only through claim-account")
+    void claimAccount() throws Exception {
+        java.util.UUID id = java.util.UUID.randomUUID();
+        when(keycloak.userExists(id)).thenReturn(true);
+        when(keycloak.getUserRoles(id)).thenReturn(java.util.List.of("ATTENDEE"));
+        RequestPostProcessor token = jwt().jwt(j -> j.subject(id.toString())
+                .claim("email", "Console.User@Example.com").claim("name", "Console User"))
+                .authorities(new SimpleGrantedAuthority("ROLE_ATTENDEE"));
+
+        mvc.perform(get("/api/v1/tickets").with(token)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/claim-account").with(token)).andExpect(status().isOk());
+
+        User created = userRepository.findById(id).orElseThrow();
+        assertThat(created.getEmail()).isEqualTo("console.user@example.com");
+        assertThat(created.getApprovalStatus()).isEqualTo(ApprovalStatus.APPROVED);
+        mvc.perform(get("/api/v1/tickets").with(token)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("claim-account without a token is refused")
+    void claimAccountNeedsToken() throws Exception {
+        mvc.perform(post("/api/v1/auth/claim-account")).andExpect(status().isUnauthorized());
+    }
 }
