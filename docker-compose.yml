@@ -46,7 +46,9 @@ services:
       DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}
     volumes:
       - ./deploy/keycloak/event-ticket-platform-realm.json:/opt/keycloak/data/import/event-ticket-platform-realm.json:ro
-      - keycloak-data:/opt/keycloak/data/h2
+      # The volume goes on the whole data directory (owned by the keycloak user in the image). Mounted on data/h2,
+      # Docker creates that folder as root and Keycloak cannot write its database there.
+      - keycloak-data:/opt/keycloak/data
     healthcheck:
       # The image has no curl; open a TCP connection with bash instead (bash, because plain sh has no /dev/tcp).
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"]
