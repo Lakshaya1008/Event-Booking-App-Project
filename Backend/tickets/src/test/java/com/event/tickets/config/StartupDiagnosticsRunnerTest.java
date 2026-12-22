@@ -7,6 +7,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
@@ -21,6 +23,7 @@ class StartupDiagnosticsRunnerTest {
 
     @Mock private KeycloakAdminService keycloakAdminService;
     @Mock private JdbcTemplate jdbcTemplate;
+    @Mock private Environment environment;
 
     @InjectMocks
     private StartupDiagnosticsRunner runner;
@@ -76,5 +79,47 @@ class StartupDiagnosticsRunnerTest {
                 .thenThrow(new RuntimeException("DB connection lost"));
 
         assertThatCode(() -> runner.run(null)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("warns when prod runs without server.forward-headers-strategy")
+    void prodWithoutForwardHeaders_warns() {
+        when(environment.acceptsProfiles(any(Profiles.class))).thenReturn(true);
+        when(environment.getProperty("server.forward-headers-strategy")).thenReturn(null);
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class))).thenReturn(List.of());
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(StartupDiagnosticsRunner.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            runner.run(null);
+        } finally {
+            logger.detachAppender(appender);
+        }
+        org.assertj.core.api.Assertions.assertThat(appender.list)
+                .anyMatch(e -> e.getFormattedMessage().contains("forward-headers-strategy"));
+    }
+
+    @Test
+    @DisplayName("does not warn when the setting is present")
+    void prodWithForwardHeaders_noWarning() {
+        when(environment.acceptsProfiles(any(Profiles.class))).thenReturn(true);
+        when(environment.getProperty("server.forward-headers-strategy")).thenReturn("native");
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class))).thenReturn(List.of());
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(StartupDiagnosticsRunner.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            runner.run(null);
+        } finally {
+            logger.detachAppender(appender);
+        }
+        org.assertj.core.api.Assertions.assertThat(appender.list)
+                .noneMatch(e -> e.getFormattedMessage().contains("forward-headers-strategy"));
     }
 }

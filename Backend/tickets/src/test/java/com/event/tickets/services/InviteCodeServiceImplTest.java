@@ -221,6 +221,28 @@ class InviteCodeServiceImplTest {
         }
 
         @Test
+        @DisplayName("Keycloak down while checking roles — clean error, failure audited, code not consumed")
+        void keycloakDownWhileCheckingRoles_failsCleanly() {
+            redeemer.setApprovalStatus(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);
+            InviteCode code = buildPendingCode("ORGANIZER", null);
+            when(userRepository.findById(userId)).thenReturn(Optional.of(redeemer));
+            when(inviteCodeRepository.findByCodeForUpdate(anyString())).thenReturn(Optional.of(code));
+            when(keycloakAdminService.getUserRoles(userId)).thenThrow(new RuntimeException("connection refused"));
+
+            assertThatThrownBy(() -> service.redeemInviteCode(userId, "ABCD-EFGH-IJKL-MNOP"))
+                    .isInstanceOf(com.event.tickets.exceptions.InvalidBusinessStateException.class)
+                    .hasMessageContaining("try again later");
+
+            assertThat(code.getStatus()).isNotEqualTo(com.event.tickets.domain.entities.InviteCodeStatus.REDEEMED);
+            org.mockito.ArgumentCaptor<com.event.tickets.domain.entities.AuditLog> audit =
+                    org.mockito.ArgumentCaptor.forClass(com.event.tickets.domain.entities.AuditLog.class);
+            verify(auditLogService).saveAuditLog(audit.capture());
+            assertThat(audit.getValue().getAction())
+                    .isEqualTo(com.event.tickets.domain.entities.AuditAction.FAILED_INVITE_REDEMPTION);
+            verify(keycloakAdminService, never()).assignRoleToUser(any(), anyString());
+        }
+
+        @Test
         @DisplayName("an approved STAFF member redeeming another STAFF code stays approved")
         void staffRedeemingStaffCode_staysApproved() {
             redeemer.setApprovalStatus(com.event.tickets.domain.entities.ApprovalStatus.APPROVED);

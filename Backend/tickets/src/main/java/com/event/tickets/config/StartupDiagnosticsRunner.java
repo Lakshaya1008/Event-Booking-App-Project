@@ -6,8 +6,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 
@@ -19,6 +22,7 @@ public class StartupDiagnosticsRunner implements ApplicationRunner {
 
     private final KeycloakAdminService keycloakAdminService;
     private final JdbcTemplate jdbcTemplate;
+    private final Environment environment;
 
     /** All tables this application requires to be present in the DB. */
     private static final List<String> REQUIRED_TABLES = List.of(
@@ -39,6 +43,21 @@ public class StartupDiagnosticsRunner implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         checkKeycloakConnection();
         checkDatabaseSchema();
+        checkForwardedHeaders();
+    }
+
+    // ── Proxy headers ─────────────────────────────────────────────────────────
+
+    /**
+     * Behind a reverse proxy the app only sees the proxy's address unless
+     * server.forward-headers-strategy is set, so every audit row would carry the proxy's IP.
+     */
+    private void checkForwardedHeaders() {
+        if (environment.acceptsProfiles(Profiles.of("prod"))
+                && !StringUtils.hasText(environment.getProperty("server.forward-headers-strategy"))) {
+            log.warn("server.forward-headers-strategy is not set in the prod profile — behind a "
+                    + "reverse proxy, audit logs will record the proxy's IP, not the client's");
+        }
     }
 
     // ── Check 1: Keycloak ─────────────────────────────────────────────────────

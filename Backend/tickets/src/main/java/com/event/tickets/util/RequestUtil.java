@@ -43,16 +43,8 @@ public class RequestUtil {
       return "unknown";
     }
 
-    String xForwardedFor = request.getHeader("X-Forwarded-For");
-    if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-      return xForwardedFor.split(",")[0].trim();
-    }
-
-    String xRealIp = request.getHeader("X-Real-IP");
-    if (xRealIp != null && !xRealIp.isEmpty()) {
-      return xRealIp.trim();
-    }
-
+    // Forwarding headers are not read: any caller can set them. Behind a trusted proxy, set
+    // server.forward-headers-strategy so the container puts the real client address here.
     String remoteAddr = request.getRemoteAddr();
     return remoteAddr != null ? remoteAddr : "unknown";
   }

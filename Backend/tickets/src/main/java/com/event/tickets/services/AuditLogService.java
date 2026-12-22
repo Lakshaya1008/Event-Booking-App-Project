@@ -3,6 +3,8 @@ package com.event.tickets.services;
 import com.event.tickets.domain.entities.AuditAction;
 import com.event.tickets.domain.entities.AuditLog;
 import com.event.tickets.repositories.AuditLogRepository;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -31,9 +33,10 @@ import lombok.extern.slf4j.Slf4j;
  * exhausted the pool under 500 concurrent buyers and stalled the app).
  *
  * A failed attempt is usually recorded and then the caller throws, which rolls the row back with
- * everything else. For that case only, a copy is written after the rollback by a small background
- * writer. That one write is best effort (a crash or a full queue loses it, with an ERROR log);
- * successful actions never depend on it.
+ * everything else. For failure actions only ({@link #FAILURE_ACTIONS}), a copy is written after
+ * the rollback by a small background writer. A rolled-back success row is dropped with its
+ * action, so the log never claims something happened that did not. The rewrite is best effort
+ * (a crash or a full queue loses it, with an ERROR log); successful actions never depend on it.
  *
  * Outside a transaction the row is written immediately in its own transaction. So is a row saved
  * from a read-only transaction, because nothing is written in one and the row would be lost.
@@ -41,6 +44,14 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @Slf4j
 public class AuditLogService {
+
+    /** Actions that record a refused or failed attempt, and so must outlive a rollback. */
+    private static final Set<AuditAction> FAILURE_ACTIONS = EnumSet.of(
+            AuditAction.REGISTRATION_FAILED,
+            AuditAction.TICKET_PURCHASE_FAILED,
+            AuditAction.FAILED_TICKET_VALIDATION,
+            AuditAction.FAILED_INVITE_REDEMPTION,
+            AuditAction.APPROVAL_GATE_VIOLATION);
 
     private final AuditLogRepository auditLogRepository;
     private final TransactionTemplate newTransaction;
@@ -72,7 +83,7 @@ public class AuditLogService {
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                     @Override
                     public void afterCompletion(int status) {
-                        if (status == STATUS_ROLLED_BACK) {
+                        if (status == STATUS_ROLLED_BACK && FAILURE_ACTIONS.contains(auditLog.getAction())) {
                             submit(copyWithoutId(auditLog));
                         }
                     }

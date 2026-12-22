@@ -52,6 +52,10 @@ class AuditLogServiceTest {
         return AuditLog.builder().action(AuditAction.TICKET_PURCHASED).build();
     }
 
+    private static AuditLog failureLog() {
+        return AuditLog.builder().action(AuditAction.TICKET_PURCHASE_FAILED).build();
+    }
+
     @Test
     @DisplayName("outside a transaction: written immediately")
     void noTransaction() {
@@ -103,7 +107,7 @@ class AuditLogServiceTest {
     @DisplayName("inside a transaction that rolls back: the failed attempt is written again afterwards")
     void rolledBackAttemptIsRecorded() {
         startTransaction();
-        AuditLog entry = log();
+        AuditLog entry = failureLog();
 
         service.saveAuditLog(entry);
         endTransaction(TransactionSynchronization.STATUS_ROLLED_BACK);
@@ -116,6 +120,19 @@ class AuditLogServiceTest {
         assertThat(rewrite).isNotSameAs(entry);
         assertThat(rewrite.getId()).isNull();
         assertThat(rewrite.getAction()).isEqualTo(entry.getAction());
+    }
+
+    @Test
+    @DisplayName("inside a transaction that rolls back: a success row is not written again")
+    void rolledBackSuccessIsNotRecorded() {
+        startTransaction();
+        AuditLog entry = log();
+
+        service.saveAuditLog(entry);
+        endTransaction(TransactionSynchronization.STATUS_ROLLED_BACK);
+
+        assertThat(service.awaitPendingWrites(Duration.ofSeconds(2))).isTrue();
+        verify(repository, times(1)).save(any(AuditLog.class)); // only the original save, which the rollback undid; no copy
     }
 
     @Test

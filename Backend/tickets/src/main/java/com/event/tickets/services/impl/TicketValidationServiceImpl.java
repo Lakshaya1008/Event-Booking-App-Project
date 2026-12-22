@@ -75,6 +75,10 @@ public class TicketValidationServiceImpl implements TicketValidationService {
         } catch (QrCodeNotFoundException e) {
             emitFailedTicketValidation(validator, null, "QR_CODE_NOT_FOUND: " + e.getMessage(), "QR_SCAN");
             throw e;
+        } catch (TicketNotFoundException e) {
+            // the ticket was removed after its QR code was found
+            emitFailedTicketValidation(validator, null, "TICKET_NOT_FOUND: " + e.getMessage(), "QR_SCAN");
+            throw e;
         }
     }
 
