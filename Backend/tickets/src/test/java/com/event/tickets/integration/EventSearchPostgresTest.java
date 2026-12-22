@@ -1,0 +1,97 @@
+package com.event.tickets.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.event.tickets.domain.entities.ApprovalStatus;
+import com.event.tickets.domain.entities.Event;
+import com.event.tickets.domain.entities.EventStatusEnum;
+import com.event.tickets.domain.entities.User;
+import com.event.tickets.repositories.EventRepository;
+import com.event.tickets.repositories.UserRepository;
+import com.event.tickets.services.EmailService;
+import com.event.tickets.services.EventService;
+import com.event.tickets.services.KeycloakAdminService;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+/** The search is a native PostgreSQL query, so H2 cannot run it. */
+@DisplayName("Published event search on real PostgreSQL")
+class EventSearchPostgresTest extends PostgresIntegrationTest {
+
+    @Autowired private UserRepository userRepository;
+    @Autowired private EventRepository eventRepository;
+    @Autowired private EventService eventService;
+
+    @MockitoBean private KeycloakAdminService keycloakAdminService;
+    @MockitoBean private EmailService emailService;
+
+    private User organizer;
+    private String word;
+
+    @BeforeEach
+    void setUp() {
+        word = "w" + UUID.randomUUID().toString().replace("-", "");
+        organizer = new User();
+        organizer.setId(UUID.randomUUID());
+        organizer.setName("org");
+        organizer.setEmail(word + "@test.com");
+        organizer.setApprovalStatus(ApprovalStatus.APPROVED);
+        organizer = userRepository.save(organizer);
+
+        // Names and start dates are in opposite order, so sorting by the wrong one is noticed.
+        saveEvent("B late", 20, EventStatusEnum.PUBLISHED);
+        saveEvent("C early", 5, EventStatusEnum.PUBLISHED);
+        saveEvent("A latest", 30, EventStatusEnum.PUBLISHED);
+        saveEvent("D draft", 1, EventStatusEnum.DRAFT);
+    }
+
+    private void saveEvent(String name, int startsInDays, EventStatusEnum status) {
+        Event event = new Event();
+        event.setName(name + " " + word);
+        event.setVenue("Hall");
+        event.setStatus(status);
+        event.setStart(LocalDateTime.now().plusDays(startsInDays));
+        event.setEnd(LocalDateTime.now().plusDays(startsInDays + 1));
+        event.setOrganizer(organizer);
+        eventRepository.save(event);
+    }
+
+    private List<String> search(Sort sort) {
+        return eventService.searchPublishedEvents(word, PageRequest.of(0, 8, sort))
+                .map(event -> event.getName().replace(" " + word, ""))
+                .getContent();
+    }
+
+    @Test
+    @DisplayName("sorts by start date, the order the home page asks for")
+    void sortsByStart() {
+        assertThat(search(Sort.by("start"))).containsExactly("C early", "B late", "A latest");
+        assertThat(search(Sort.by("start").descending())).containsExactly("A latest", "B late", "C early");
+    }
+
+    @Test
+    @DisplayName("still sorts by name")
+    void sortsByName() {
+        assertThat(search(Sort.by("name"))).containsExactly("A latest", "B late", "C early");
+    }
+
+    @Test
+    @DisplayName("an unknown sort name falls back to the start date")
+    void unknownSortFallsBackToStart() {
+        assertThat(search(Sort.by("nonsense"))).containsExactly("C early", "B late", "A latest");
+    }
+
+    @Test
+    @DisplayName("works without a sort")
+    void unsorted() {
+        assertThat(search(Sort.unsorted())).containsExactlyInAnyOrder("A latest", "B late", "C early");
+    }
+}

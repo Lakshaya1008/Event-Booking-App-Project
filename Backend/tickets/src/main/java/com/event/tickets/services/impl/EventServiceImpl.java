@@ -39,7 +39,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Hibernate;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.stereotype.Service;
@@ -53,6 +55,14 @@ import static com.event.tickets.util.RequestUtil.getCurrentRequest;
 @RequiredArgsConstructor
 @Slf4j
 public class EventServiceImpl implements EventService {
+
+    private static final Map<String, String> SEARCH_SORT_COLUMNS = Map.of(
+            "name", "name",
+            "venue", "venue",
+            "start", "event_start",
+            "end", "event_end",
+            "salesStart", "sales_start",
+            "salesEnd", "sales_end");
 
     private final UserRepository userRepository;
     private final EventRepository eventRepository;
@@ -327,7 +337,16 @@ public class EventServiceImpl implements EventService {
     @Override
     @Transactional(readOnly = true)
     public Page<Event> searchPublishedEvents(String query, Pageable pageable) {
-        return eventRepository.searchEvents(query, pageable);
+        return eventRepository.searchEvents(query, withColumnSort(pageable));
+    }
+
+    /** The search is native SQL, so sort names must be column names. Unknown names sort by start date. */
+    private static Pageable withColumnSort(Pageable pageable) {
+        List<Sort.Order> orders = pageable.getSort().stream()
+                .map(order -> order.withProperty(
+                        SEARCH_SORT_COLUMNS.getOrDefault(order.getProperty(), "event_start")))
+                .toList();
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
     }
 
     @Override
