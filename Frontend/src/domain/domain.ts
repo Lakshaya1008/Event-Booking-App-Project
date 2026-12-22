@@ -229,7 +229,8 @@ export interface PurchaseTicketResponse extends TicketSummary {}
 export interface SalesDashboard {
   eventName: string;
   totalTicketsSold: number;
-  totalRevenue: number;
+  totalDiscountGiven: number;
+  totalRevenueFinal: number;
   ticketTypeBreakdown: TicketTypeBreakdown[];
 }
 
@@ -238,8 +239,8 @@ export interface TicketTypeBreakdown {
   totalAvailable: number;
   sold: number;
   remaining: number;
-  revenue: number;
-  price: number;
+  revenueFinal: number;
+  basePrice: number;
 }
 
 // Attendees report data

@@ -53,7 +53,7 @@ const DashboardAttendeesReportPage: React.FC = () => {
 
         {data && (
           <div className="space-y-4">
-            <Card className="bg-gray-900 border-gray-700">
+            <Card className="bg-gray-900 border-gray-700 text-white">
               <CardHeader>
                 <CardTitle>{data.eventName}</CardTitle>
               </CardHeader>
@@ -65,7 +65,7 @@ const DashboardAttendeesReportPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="bg-gray-900 border-gray-700">
+            <Card className="bg-gray-900 border-gray-700 text-white">
               <CardHeader>
                 <CardTitle>Attendees</CardTitle>
               </CardHeader>

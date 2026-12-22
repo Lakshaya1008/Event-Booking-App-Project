@@ -32,77 +32,61 @@ const AttendeeLandingPage: React.FC = () => {
   const [size] = useState(8);
   const [sort] = useState<string | undefined>("start,asc");
   const [isFetching, setIsFetching] = useState(false);
+  // What is searched for. It follows the search box after a short pause in typing.
+  const [search, setSearch] = useState({ term: "" });
 
-
-  const refreshPublishedEvents = useCallback(async () => {
-    if (!user?.access_token) {
-      setError("User is not authenticated. No access token available.");
-      return;
-    }
-    try {
-      setIsFetching(true);
-      setPublishedEvents(await listPublishedEvents(user.access_token, page, size, sort));
-    } catch (err) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else if (typeof err === "string") {
-        setError(err);
-      } else {
-        setError("An unknown error has occurred");
-      }
-    } finally {
-      setIsFetching(false);
-    }
-  }, [user?.access_token, page, size, sort]);
-
-  const queryPublishedEvents = useCallback(async () => {
-    if (!query) {
-      await refreshPublishedEvents();
-      return;
-    }
-
-    try {
-      setIsFetching(true);
-      setPublishedEvents(await searchPublishedEvents(user?.access_token, query, page, size, sort));
-    } catch (err) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else if (typeof err === "string") {
-        setError(err);
-      } else {
-        setError("An unknown error has occurred");
-      }
-    } finally {
-      setIsFetching(false);
-    }
-  }, [user?.access_token, query, page, size, sort, refreshPublishedEvents]);
+  const startSearch = useCallback((term: string) => {
+    setPage(0);
+    setSearch({ term });
+  }, []);
 
   useEffect(() => {
-    if (query && query.length > 0) {
-      queryPublishedEvents();
-    } else {
-      refreshPublishedEvents();
+    const term = query.trim();
+    if (term === search.term) {
+      return;
     }
-  }, [page, query, queryPublishedEvents, refreshPublishedEvents]);
+    const timer = setTimeout(() => startSearch(term), 300);
+    return () => clearTimeout(timer);
+  }, [query, search.term, startSearch]);
 
-  if (error) {
-    return (
-      <div className="min-h-screen bg-black text-white">
-        <Alert variant="destructive" className="bg-gray-900 border-red-700">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-        {!isLoading && !isAuthenticated && (
-          <div className="mt-4 flex justify-center">
-            <Button onClick={() => signinRedirect()}>Log in</Button>
-          </div>
-        )}
-      </div>
-    );
-  }
+  const accessToken = user?.access_token;
 
-  if (isLoading || isFetching) {
+  useEffect(() => {
+    if (isLoading || !accessToken) {
+      return;
+    }
+    // Set when a newer request replaces this one, so a late answer is ignored.
+    let outdated = false;
+
+    const load = async () => {
+      setError(undefined);
+      setIsFetching(true);
+      try {
+        const events = search.term
+          ? await searchPublishedEvents(accessToken, search.term, page, size, sort)
+          : await listPublishedEvents(accessToken, page, size, sort);
+        if (!outdated) {
+          setPublishedEvents(events);
+        }
+      } catch (err) {
+        if (!outdated) {
+          setPublishedEvents(undefined);
+          setError(err instanceof Error ? err.message : "An unknown error has occurred");
+        }
+      } finally {
+        if (!outdated) {
+          setIsFetching(false);
+        }
+      }
+    };
+    load();
+
+    return () => {
+      outdated = true;
+    };
+  }, [isLoading, accessToken, search, page, size, sort]);
+
+  if (isLoading) {
     return <p>Loading...</p>;
   }
 
@@ -146,13 +130,27 @@ const AttendeeLandingPage: React.FC = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <Button onClick={queryPublishedEvents}>
+              <Button onClick={() => startSearch(query.trim())}>
                 <Search />
               </Button>
             </div>
           </div>
         </div>
       </div>
+
+      {error && (
+        <div className="px-4 pb-4">
+          <Alert variant="destructive" className="bg-gray-900 border-red-700">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Error</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        </div>
+      )}
+
+      {isFetching && !publishedEvents && (
+        <div className="text-center text-gray-400 py-10">Loading...</div>
+      )}
 
       {/* Published Event Cards */}
       <div className="grid grid-cols-2 gap-4 px-4 md:grid-cols-4">
