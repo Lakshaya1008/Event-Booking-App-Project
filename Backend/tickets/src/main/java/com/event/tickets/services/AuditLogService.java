@@ -71,7 +71,7 @@ public class AuditLogService {
                     @Override
                     public void afterCompletion(int status) {
                         if (status == STATUS_ROLLED_BACK) {
-                            submit(auditLog);
+                            submit(copyWithoutId(auditLog));
                         }
                     }
                 });
@@ -79,6 +79,24 @@ public class AuditLogService {
         } else {
             write(auditLog);
         }
+    }
+
+    /**
+     * The first save gave the original its generated id. Saving that same object again would look
+     * like an update of a row that the rollback removed and fail, so the rewrite is a new entry.
+     */
+    private static AuditLog copyWithoutId(AuditLog a) {
+        return AuditLog.builder()
+                .action(a.getAction())
+                .actor(a.getActor())
+                .targetUser(a.getTargetUser())
+                .event(a.getEvent())
+                .resourceType(a.getResourceType())
+                .resourceId(a.getResourceId())
+                .details(a.getDetails())
+                .ipAddress(a.getIpAddress())
+                .userAgent(a.getUserAgent())
+                .build();
     }
 
     private void submit(AuditLog auditLog) {
