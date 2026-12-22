@@ -1,7 +1,7 @@
 package com.event.tickets.config;
 
 import com.event.tickets.domain.dtos.ErrorDto;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;

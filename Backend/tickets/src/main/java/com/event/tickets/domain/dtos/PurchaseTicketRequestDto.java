@@ -3,12 +3,11 @@ package com.event.tickets.domain.dtos;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+// No all-args constructor: Jackson would use it and pass null for a missing quantity, losing the default.
 @Data
-@AllArgsConstructor
 @NoArgsConstructor
 public class PurchaseTicketRequestDto {
     @NotNull(message = "Quantity is required")

@@ -198,10 +198,10 @@ class MigrationUpgradePostgresTest {
                 .load().migrate();
 
         java.util.Set<String> realmIds = new java.util.TreeSet<>();
-        var realm = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+        var realm = new tools.jackson.databind.ObjectMapper().readTree(
                 java.nio.file.Files.readString(java.nio.file.Path.of("..", "..", "deploy", "keycloak",
                         "event-ticket-platform-realm.json")));
-        realm.get("users").forEach(u -> realmIds.add(u.get("id").asText()));
+        realm.get("users").forEach(u -> realmIds.add(u.get("id").asString()));
 
         try (Connection c = connect(url); Statement st = c.createStatement()) {
             assertThat(list(st, "select id::text from users where email like '%@demo.example' order by id"))
@@ -213,9 +213,9 @@ class MigrationUpgradePostgresTest {
         }
         // roles in the realm file: one of each, none of them a placeholder password in the file
         java.util.List<String> roles = new java.util.ArrayList<>();
-        realm.get("users").forEach(u -> roles.add(u.get("realmRoles").get(0).asText()));
+        realm.get("users").forEach(u -> roles.add(u.get("realmRoles").get(0).asString()));
         assertThat(roles).containsExactlyInAnyOrder("ADMIN", "ORGANIZER", "STAFF", "ATTENDEE");
-        realm.get("users").forEach(u -> assertThat(u.get("credentials").get(0).get("value").asText())
+        realm.get("users").forEach(u -> assertThat(u.get("credentials").get(0).get("value").asString())
                 .as("the demo password comes from the environment, not from the file").isEqualTo("${DEMO_PASSWORD}"));
     }
 
