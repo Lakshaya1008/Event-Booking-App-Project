@@ -132,22 +132,23 @@ public class UserAccessFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    static boolean isClaimAccount(HttpServletRequest request) {
+    /** The request path without the servlet context path. */
+    private static String pathWithoutContext(HttpServletRequest request) {
         String path = request.getRequestURI();
         String context = request.getContextPath();
         if (context != null && !context.isEmpty() && path.startsWith(context)) {
             path = path.substring(context.length());
         }
-        return "POST".equals(request.getMethod()) && "/api/v1/auth/claim-account".equals(path);
+        return path;
+    }
+
+    static boolean isClaimAccount(HttpServletRequest request) {
+        return "POST".equals(request.getMethod())
+                && "/api/v1/auth/claim-account".equals(pathWithoutContext(request));
     }
 
     static boolean isGated(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        String context = request.getContextPath();
-        if (context != null && !context.isEmpty() && path.startsWith(context)) {
-            path = path.substring(context.length());
-        }
-        final String p = path;
+        final String p = pathWithoutContext(request);
         // match whole path segments: "/api/v1/auth" must not also match "/api/v1/authors"
         // ('.' still allowed so "/swagger-ui.html" and "/v3/api-docs.yaml" stay ungated)
         return UNGATED_PATHS.stream().noneMatch(u -> p.startsWith(u)

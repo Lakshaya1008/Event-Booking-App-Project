@@ -24,7 +24,7 @@ import com.event.tickets.services.RegistrationService;
 import com.event.tickets.services.SystemUserProvider;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.Collection;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -251,7 +251,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     }
 
     @Override
-    public RegisterResponseDto claimExistingAccount(UUID userId, String email, String name) {
+    public RegisterResponseDto claimExistingAccount(UUID userId, String email, String name,
+                                                    Collection<String> roles) {
         String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
         if (normalizedEmail.isEmpty()) {
             throw new RegistrationException("The token has no email address, so the account cannot be linked");
@@ -270,9 +271,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
         }
 
-        List<String> roles = keycloakAdminService.getUserRoles(userId);
-        boolean privileged = roles != null && roles.stream().anyMatch(r -> !"ATTENDEE".equals(r)
-                && ("ADMIN".equals(r) || "ORGANIZER".equals(r) || "STAFF".equals(r)));
+        boolean privileged = roles != null && roles.stream().anyMatch(r ->
+                "ADMIN".equals(r) || "ORGANIZER".equals(r) || "STAFF".equals(r));
 
         User user = new User();
         user.setId(userId);

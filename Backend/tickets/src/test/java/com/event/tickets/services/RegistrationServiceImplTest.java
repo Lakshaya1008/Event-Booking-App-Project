@@ -407,9 +407,9 @@ class RegistrationServiceImplTest {
         void attendeeLinked() {
             when(userRepository.findById(keycloakUserId)).thenReturn(Optional.empty());
             when(userRepository.existsByEmail("console@test.com")).thenReturn(false);
-            when(keycloakAdminService.getUserRoles(keycloakUserId)).thenReturn(List.of("ATTENDEE"));
 
-            RegisterResponseDto result = service.claimExistingAccount(keycloakUserId, "Console@Test.com", "Console User");
+            RegisterResponseDto result = service.claimExistingAccount(
+                    keycloakUserId, "Console@Test.com", "Console User", List.of("ATTENDEE"));
 
             ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
             verify(userRepository).save(saved.capture());
@@ -418,6 +418,8 @@ class RegistrationServiceImplTest {
             assertThat(saved.getValue().getApprovalStatus()).isEqualTo(ApprovalStatus.APPROVED);
             assertThat(result.isRequiresApproval()).isFalse();
             verify(keycloakAdminService, never()).deleteUser(any());
+            // roles come from the token: asking Keycloak would fail, the local row does not exist yet
+            verify(keycloakAdminService, never()).getUserRoles(any());
         }
 
         @Test
@@ -425,9 +427,9 @@ class RegistrationServiceImplTest {
         void privilegedNeedsApproval() {
             when(userRepository.findById(keycloakUserId)).thenReturn(Optional.empty());
             when(userRepository.existsByEmail(anyString())).thenReturn(false);
-            when(keycloakAdminService.getUserRoles(keycloakUserId)).thenReturn(List.of("ORGANIZER"));
 
-            RegisterResponseDto result = service.claimExistingAccount(keycloakUserId, "org@test.com", "Org");
+            RegisterResponseDto result = service.claimExistingAccount(
+                    keycloakUserId, "org@test.com", "Org", List.of("ORGANIZER"));
 
             ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
             verify(userRepository).save(saved.capture());
@@ -441,7 +443,7 @@ class RegistrationServiceImplTest {
             when(userRepository.findById(keycloakUserId)).thenReturn(Optional.empty());
             when(userRepository.existsByEmail("taken@test.com")).thenReturn(true);
 
-            assertThatThrownBy(() -> service.claimExistingAccount(keycloakUserId, "taken@test.com", "X"))
+            assertThatThrownBy(() -> service.claimExistingAccount(keycloakUserId, "taken@test.com", "X", List.of()))
                     .isInstanceOf(EmailAlreadyInUseException.class);
             verify(userRepository, never()).save(any());
         }
@@ -454,15 +456,26 @@ class RegistrationServiceImplTest {
             existing.setApprovalStatus(ApprovalStatus.APPROVED);
             when(userRepository.findById(keycloakUserId)).thenReturn(Optional.of(existing));
 
-            service.claimExistingAccount(keycloakUserId, "a@test.com", "A");
+            service.claimExistingAccount(keycloakUserId, "a@test.com", "A", List.of());
 
             verify(userRepository, never()).save(any());
         }
 
         @Test
+        @DisplayName("ADMIN and STAFF accounts are linked as PENDING too; no roles at all is approved")
+        void otherRoles() {
+            when(userRepository.findById(any())).thenReturn(Optional.empty());
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+
+            assertThat(service.claimExistingAccount(UUID.randomUUID(), "a1@test.com", "A", List.of("ADMIN")).isRequiresApproval()).isTrue();
+            assertThat(service.claimExistingAccount(UUID.randomUUID(), "a2@test.com", "A", List.of("STAFF")).isRequiresApproval()).isTrue();
+            assertThat(service.claimExistingAccount(UUID.randomUUID(), "a3@test.com", "A", List.of()).isRequiresApproval()).isFalse();
+        }
+
+        @Test
         @DisplayName("a token without an email is refused")
         void noEmail() {
-            assertThatThrownBy(() -> service.claimExistingAccount(keycloakUserId, " ", "A"))
+            assertThatThrownBy(() -> service.claimExistingAccount(keycloakUserId, " ", "A", List.of()))
                     .isInstanceOf(RegistrationException.class);
         }
     }

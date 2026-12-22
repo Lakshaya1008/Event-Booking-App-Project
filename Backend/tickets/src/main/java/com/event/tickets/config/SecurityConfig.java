@@ -3,9 +3,9 @@ package com.event.tickets.config;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
-import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -21,19 +21,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.*;
 
-/**
- * FIXES APPLIED:
- *
- * FIX-SC1 — Keycloak client name externalized to application.properties.
- *   BEFORE: resourceAccess.get("event-ticket-platform-app") — hardcoded string.
- *   If the Keycloak client is ever renamed, all @PreAuthorize checks silently
- *   return 403 with no obvious error message.
- *   AFTER: keycloak.client-id property injected via @Value. Change the client
- *   name in config without touching any Java code.
- *
- *   Add to application.properties:
- *     keycloak.client-id=${KEYCLOAK_CLIENT_ID:event-ticket-platform-app}
- */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -51,10 +38,7 @@ public class SecurityConfig {
     @Value("${cors.allow-credentials:true}")
     private boolean allowCredentials;
 
-    /**
-     * FIX-SC1: Read client ID from config, not hardcoded.
-     * Add keycloak.client-id to application.properties / environment variables.
-     */
+    /** Keycloak client whose roles count (resource_access.<clientId>.roles); defaults to the app's own client. */
     @Value("${keycloak.client-id:event-ticket-platform-app}")
     private String keycloakClientId;
 
@@ -126,8 +110,6 @@ public class SecurityConfig {
     /**
      * Reads roles from realm_access.roles and resource_access.<clientId>.roles.
      * Adds ROLE_ prefix for Spring Security @PreAuthorize compatibility.
-     *
-     * FIX-SC1: Uses injected keycloakClientId instead of a hardcoded string.
      */
     private Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
         Collection<GrantedAuthority> authorities = new ArrayList<>();
@@ -140,7 +122,7 @@ public class SecurityConfig {
             }
         }
 
-        // Client-level roles — FIX-SC1: keycloakClientId from config, not hardcoded
+        // Client-level roles
         Map<String, Object> resourceAccess = jwt.getClaim("resource_access");
         if (resourceAccess != null &&
                 resourceAccess.get(keycloakClientId) instanceof Map<?, ?> clientAccess) {
