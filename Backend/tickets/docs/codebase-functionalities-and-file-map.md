@@ -389,7 +389,6 @@ Generated from source code inspection (controllers/services/repositories/entitie
 - `src/main/java/com/event/tickets/services/ExportService.java`
 - `src/main/java/com/event/tickets/services/InviteCodeService.java`
 - `src/main/java/com/event/tickets/services/KeycloakAdminService.java`
-- `src/main/java/com/event/tickets/services/KeycloakUserService.java`
 - `src/main/java/com/event/tickets/services/QrCodeService.java`
 - `src/main/java/com/event/tickets/services/RegistrationService.java`
 - `src/main/java/com/event/tickets/services/SystemUserProvider.java`
@@ -556,7 +555,6 @@ Generated from source code inspection (controllers/services/repositories/entitie
 - `src/main/java/com/event/tickets/exceptions/InvalidInviteCodeException.java`
 - `src/main/java/com/event/tickets/exceptions/InviteCodeNotFoundException.java`
 - `src/main/java/com/event/tickets/exceptions/KeycloakOperationException.java`
-- `src/main/java/com/event/tickets/exceptions/KeycloakRoleAssignmentException.java`
 - `src/main/java/com/event/tickets/exceptions/KeycloakUserCreationException.java`
 - `src/main/java/com/event/tickets/exceptions/KeycloakUserDeletionException.java`
 - `src/main/java/com/event/tickets/exceptions/KeycloakUserUpdateException.java`
