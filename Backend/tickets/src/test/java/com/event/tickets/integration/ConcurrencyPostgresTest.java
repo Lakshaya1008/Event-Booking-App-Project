@@ -64,6 +64,8 @@ class ConcurrencyPostgresTest extends PostgresIntegrationTest {
     @Autowired private TicketTypeService ticketTypeService;
     @Autowired private TicketValidationService ticketValidationService;
     @Autowired private QrCodeService qrCodeService;
+    @Autowired private com.event.tickets.repositories.AuditLogRepository auditLogRepository;
+    @Autowired private com.event.tickets.services.AuditLogService auditLogService;
 
     @MockitoBean private KeycloakAdminService keycloakAdminService;
     @MockitoBean private EmailService emailService;
@@ -191,6 +193,15 @@ class ConcurrencyPostgresTest extends PostgresIntegrationTest {
                 .filter(b -> ticketRepository.countByTicketTypeIdAndPurchaserId(type.getId(), b.getId()) > 0)
                 .count();
         assertThat(buyersWithTicket).as("distinct buyers holding a ticket").isEqualTo(100);
+
+        // Every attempt is in the audit log: the 100 purchases and the 400 sold-out refusals.
+        assertThat(auditLogService.awaitPendingWrites(java.time.Duration.ofSeconds(30))).isTrue();
+        var rows = auditLogRepository.findAll().stream()
+                .filter(a -> a.getEvent() != null && event.getId().equals(a.getEvent().getId())).toList();
+        assertThat(rows.stream().filter(a -> a.getAction() == com.event.tickets.domain.entities.AuditAction.TICKET_PURCHASED).count())
+                .as("TICKET_PURCHASED audit rows").isEqualTo(100);
+        assertThat(rows.stream().filter(a -> a.getAction() == com.event.tickets.domain.entities.AuditAction.TICKET_PURCHASE_FAILED).count())
+                .as("TICKET_PURCHASE_FAILED audit rows").isEqualTo(400);
     }
 
     @Test

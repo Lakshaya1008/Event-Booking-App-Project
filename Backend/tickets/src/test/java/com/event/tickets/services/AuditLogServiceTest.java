@@ -95,7 +95,13 @@ class AuditLogServiceTest {
         endTransaction(TransactionSynchronization.STATUS_ROLLED_BACK);
 
         assertThat(service.awaitPendingWrites(Duration.ofSeconds(5))).isTrue();
-        verify(repository, times(2)).save(entry); // once inside the rolled-back transaction, once after
+        var saved = org.mockito.ArgumentCaptor.forClass(AuditLog.class);
+        verify(repository, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues().get(0)).isSameAs(entry); // inside the rolled-back transaction
+        AuditLog rewrite = saved.getAllValues().get(1);          // after it: a new entry, not the same object
+        assertThat(rewrite).isNotSameAs(entry);
+        assertThat(rewrite.getId()).isNull();
+        assertThat(rewrite.getAction()).isEqualTo(entry.getAction());
     }
 
     @Test
