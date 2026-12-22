@@ -53,7 +53,7 @@ const DashboardSalesDashboardPage: React.FC = () => {
 
         {data && (
           <div className="space-y-4">
-            <Card className="bg-gray-900 border-gray-700">
+            <Card className="bg-gray-900 border-gray-700 text-white">
               <CardHeader>
                 <CardTitle>{data.eventName}</CardTitle>
               </CardHeader>
@@ -65,13 +65,18 @@ const DashboardSalesDashboardPage: React.FC = () => {
                   </div>
                   <div className="bg-gray-800 p-4 rounded">
                     <p className="text-sm text-gray-400">Total Revenue</p>
-                    <p className="text-2xl font-bold">${data.totalRevenue.toFixed(2)}</p>
+                    <p className="text-2xl font-bold">${data.totalRevenueFinal.toFixed(2)}</p>
+                    {data.totalDiscountGiven > 0 && (
+                      <p className="text-sm text-gray-400">
+                        After ${data.totalDiscountGiven.toFixed(2)} in discounts
+                      </p>
+                    )}
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="bg-gray-900 border-gray-700">
+            <Card className="bg-gray-900 border-gray-700 text-white">
               <CardHeader>
                 <CardTitle>By Ticket Type</CardTitle>
               </CardHeader>
@@ -80,10 +85,10 @@ const DashboardSalesDashboardPage: React.FC = () => {
                   <div key={t.ticketTypeName} className="bg-gray-800 p-4 rounded">
                     <div className="flex justify-between">
                       <p className="font-semibold">{t.ticketTypeName}</p>
-                      <p className="text-sm text-gray-300">${t.price.toFixed(2)}</p>
+                      <p className="text-sm text-gray-300">${t.basePrice.toFixed(2)}</p>
                     </div>
                     <div className="text-sm text-gray-300">Sold: {t.sold} / {t.totalAvailable} | Remaining: {t.remaining}</div>
-                    <div className="text-sm text-gray-300">Revenue: ${t.revenue.toFixed(2)}</div>
+                    <div className="text-sm text-gray-300">Revenue: ${t.revenueFinal.toFixed(2)}</div>
                   </div>
                 ))}
               </CardContent>
