@@ -68,10 +68,10 @@ Generated from source code inspection (controllers/services/repositories/entitie
 - Bypasses allowed routes (register/redeem, actuator, swagger, docs)
 
 **Primary files**
-- `src/main/java/com/event/tickets/filters/UserAccessFilter.java`
+- `src/main/java/com/event/tickets/filters/ApprovalGateFilter.java`
 
 **Related tests**
-- `src/test/java/com/event/tickets/filters/UserAccessFilterTest.java`
+- `src/test/java/com/event/tickets/filters/ApprovalGateFilterTest.java`
 
 ---
 
@@ -321,11 +321,11 @@ Generated from source code inspection (controllers/services/repositories/entitie
 ### Security and Access Control
 - `src/main/java/com/event/tickets/config/SecurityConfig.java`
 - `src/main/java/com/event/tickets/config/CustomSecurityErrorHandler.java`
-- `src/main/java/com/event/tickets/filters/UserAccessFilter.java`
+- `src/main/java/com/event/tickets/filters/UserProvisioningFilter.java`
 - `src/main/java/com/event/tickets/config/RateLimitingFilter.java`
 - `src/main/java/com/event/tickets/config/PageableSizeValidator.java`
 - `src/main/java/com/event/tickets/config/WebMvcConfig.java`
-- Test: `src/test/java/com/event/tickets/filters/UserAccessFilterTest.java`
+- Test: `src/test/java/com/event/tickets/filters/UserProvisioningFilterTest.java`
 
 ### Audit Logging
 - `src/main/java/com/event/tickets/controllers/AuditController.java`
@@ -499,8 +499,8 @@ Generated from source code inspection (controllers/services/repositories/entitie
 - `src/main/java/com/event/tickets/mappers/TicketValidationMapper.java`
 
 ### Filters (2)
-- `src/main/java/com/event/tickets/filters/UserAccessFilter.java`
-- `src/main/java/com/event/tickets/filters/UserAccessFilter.java`
+- `src/main/java/com/event/tickets/filters/ApprovalGateFilter.java`
+- `src/main/java/com/event/tickets/filters/UserProvisioningFilter.java`
 
 ### Config (12)
 - `src/main/java/com/event/tickets/config/CustomSecurityErrorHandler.java`
@@ -529,8 +529,8 @@ Generated from source code inspection (controllers/services/repositories/entitie
 - `src/test/java/com/event/tickets/config/TestSecurityConfig.java`
 - `src/test/java/com/event/tickets/controllers/EventControllerUpdateTest.java`
 - `src/test/java/com/event/tickets/controllers/PublishedEventControllerPageableSortIntegrationTest.java`
-- `src/test/java/com/event/tickets/filters/UserAccessFilterTest.java`
-- `src/test/java/com/event/tickets/filters/UserAccessFilterTest.java`
+- `src/test/java/com/event/tickets/filters/ApprovalGateFilterTest.java`
+- `src/test/java/com/event/tickets/filters/UserProvisioningFilterTest.java`
 - `src/test/java/com/event/tickets/repositories/DiscountRepositoryTest.java`
 - `src/test/java/com/event/tickets/repositories/TicketRepositoryTest.java`
 - `src/test/java/com/event/tickets/services/ApprovalServiceImplTest.java`
