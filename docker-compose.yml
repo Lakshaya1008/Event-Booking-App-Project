@@ -1,0 +1,181 @@
+# Whole stack with one command:  cp .env.example .env  (fill in the three values)  &&  docker compose up --build
+#   Web app      http://localhost:3000
+#   API          http://localhost:8081
+#   Keycloak     http://localhost:9090   (admin console: user "admin")
+#   PostgreSQL   localhost:5433          (user "postgres")
+# Demo logins: admin@demo.example, organizer@demo.example, staff@demo.example, attendee@demo.example
+# (password = DEMO_PASSWORD from .env)
+
+name: event-booking
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: Event_Booking_App_db
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d Event_Booking_App_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Throwaway PostgreSQL for the backend's integration tests only; the app never uses it.
+  #   docker compose up -d test-db   then   export TEST_PG_URL=jdbc:postgresql://127.0.0.1:5544/postgres
+  # No password: it listens on this computer only (127.0.0.1) and keeps its data in memory.
+  test-db:
+    image: postgres:16
+    profiles: ["test"]
+    ports:
+      - "127.0.0.1:5544:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    # Pinned: the Admin REST API changes between major versions. To upgrade, test on a branch first.
+    image: quay.io/keycloak/keycloak:26.8.3
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "9090:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      # No fixed hostname: Keycloak names itself after the address of each request. The browser reaches it as
+      # localhost:9090 (tokens say so; the backend checks that issuer), the backend as keycloak:8080. A fixed
+      # KC_HOSTNAME made Keycloak refuse the backend's own admin token (401), because that token was issued
+      # to keycloak:8080 but expected to come from the public name.
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Substituted into the realm file below (the demo users' password).
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}
+    volumes:
+      - ./deploy/keycloak/event-ticket-platform-realm.json:/opt/keycloak/data/import/event-ticket-platform-realm.json:ro
+      # The volume goes on the whole data directory (owned by the keycloak user in the image). Mounted on data/h2,
+      # Docker creates that folder as root and Keycloak cannot write its database there.
+      - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      # The image has no curl; open a TCP connection with bash instead (bash, because plain sh has no /dev/tcp).
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  # Creates the service-account client the backend uses to manage users (client-credentials login in the master
+  # realm, with the admin role), then exits. Runs on every start and changes nothing if the client exists.
+  keycloak-setup:
+    image: quay.io/keycloak/keycloak:26.8.3
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        K="/opt/keycloak/bin/kcadm.sh"
+        C="--config /tmp/kcadm.config"
+        $$K config credentials $$C --server http://keycloak:8080 --realm master --user admin --password "$$KEYCLOAK_ADMIN_PASSWORD"
+        if [ -z "$$($$K get clients $$C -r master -q clientId=event-booking-backend --fields id --format csv --noquotes)" ]; then
+          $$K create clients $$C -r master -s clientId=event-booking-backend -s enabled=true -s publicClient=false \
+            -s serviceAccountsEnabled=true -s standardFlowEnabled=false -s directAccessGrantsEnabled=false \
+            -s "secret=$$BACKEND_CLIENT_SECRET"
+        fi
+        $$K add-roles $$C -r master --uusername service-account-event-booking-backend --rolename admin
+        # Keycloak 26.8.2+ only accepts Admin REST API tokens that carry the kc-admin-api scope (it adds the
+        # audience). It is added to the built-in admin clients on upgrade, not to clients we create.
+        CID="$$($$K get clients $$C -r master -q clientId=event-booking-backend --fields id --format csv --noquotes)"
+        SCOPE="$$($$K get client-scopes $$C -r master --fields id,name --format csv --noquotes | grep ',kc-admin-api$$' | cut -d, -f1)"
+        $$K update "clients/$$CID/default-client-scopes/$$SCOPE" $$C -r master
+        echo "service account client ready"
+    environment:
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:?Set BACKEND_CLIENT_SECRET in .env}
+
+  backend:
+    build: ./Backend/tickets
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      keycloak-setup:
+        condition: service_completed_successfully
+    ports:
+      - "8081:8081"
+    environment:
+      # "demo" adds the demo users and one event (db/demo). Do not use it in production.
+      SPRING_PROFILES_ACTIVE: demo
+      DATABASE_URL: jdbc:postgresql://db:5432/Event_Booking_App_db
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/Event_Booking_App_db
+      KEYCLOAK_SERVER_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_USERNAME: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KEYCLOAK_REALM: event-ticket-platform
+      # The backend logs in to Keycloak (master realm) as the service-account client created by keycloak-setup.
+      KEYCLOAK_ADMIN_CLIENTID: event-booking-backend
+      KEYCLOAK_ADMIN_CLIENTSECRET: ${BACKEND_CLIENT_SECRET:?Set BACKEND_CLIENT_SECRET in .env}
+      # iss claim of the tokens (what the browser sees) ...
+      KEYCLOAK_ISSUER_URI: http://localhost:9090/realms/event-ticket-platform
+      # ... and where the backend fetches the signing keys from (reachable inside the compose network).
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/event-ticket-platform/protocol/openid-connect/certs
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+      # Trust forwarded client addresses from the frontend (nginx) container only, so the rate limiter
+      # sees real clients through the web app but a caller of port 8081 cannot choose its own address.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: 172\.30\.0\.10
+      MAIL_ENABLED: "false"
+      BREVO_API_KEY: not-used-when-mail-is-disabled
+      TZ: UTC
+      JAVA_TOOL_OPTIONS: -Duser.timezone=UTC
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\",\"groups\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  frontend:
+    build:
+      context: ./Frontend
+      args:
+        VITE_KEYCLOAK_AUTHORITY: http://localhost:9090/realms/event-ticket-platform
+        VITE_KEYCLOAK_CLIENT_ID: event-ticket-platform-app
+        VITE_REDIRECT_URI: http://localhost:3000/callback
+        VITE_POST_LOGOUT_REDIRECT_URI: http://localhost:3000/
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  postgres-data:
+  keycloak-data:
