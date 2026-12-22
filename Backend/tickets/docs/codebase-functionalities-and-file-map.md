@@ -517,7 +517,6 @@ Generated from source code inspection (controllers/services/repositories/entitie
 
 ### Utilities (4)
 - `src/main/java/com/event/tickets/util/JwtUtil.java`
-- `src/main/java/com/event/tickets/util/PriceUtil.java`
 - `src/main/java/com/event/tickets/util/RequestUtil.java`
 - `src/main/java/com/event/tickets/util/SystemUser.java`
 
