@@ -79,6 +79,11 @@ services:
             -s "secret=$$BACKEND_CLIENT_SECRET"
         fi
         $$K add-roles $$C -r master --uusername service-account-event-booking-backend --rolename admin
+        # Keycloak 26.8.2+ only accepts Admin REST API tokens that carry the kc-admin-api scope (it adds the
+        # audience). It is added to the built-in admin clients on upgrade, not to clients we create.
+        CID="$$($$K get clients $$C -r master -q clientId=event-booking-backend --fields id --format csv --noquotes)"
+        SCOPE="$$($$K get client-scopes $$C -r master --fields id,name --format csv --noquotes | grep ',kc-admin-api$$' | cut -d, -f1)"
+        $$K update "clients/$$CID/default-client-scopes/$$SCOPE" $$C -r master
         echo "service account client ready"
     environment:
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}

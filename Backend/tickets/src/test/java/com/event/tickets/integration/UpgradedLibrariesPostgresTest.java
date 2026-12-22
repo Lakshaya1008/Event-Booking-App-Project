@@ -164,9 +164,6 @@ class UpgradedLibrariesPostgresTest extends PostgresIntegrationTest {
     @Test
     @DisplayName("API docs: springdoc's default /v3/api-docs is not served, because the app moved it to /api-docs")
     void defaultDocsPathIsNotServed() throws Exception {
-        var response = mvc.perform(get("/v3/api-docs")).andReturn().getResponse();
-
-        assertThat(response.getStatus()).isNotEqualTo(200);
-        assertThat(response.getContentAsString()).doesNotContain("\"openapi\"");
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isNotFound());
     }
 }
