@@ -12,49 +12,37 @@ import java.util.List;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * Upgrades an OLD database (schema at V7, with data written the old way) to the latest version and
  * checks what V8 to V11 do to it. FlywayMigrationPostgresTest only covers a fresh database.
- * Each test uses its own empty container database so they cannot affect each other.
+ * Each test uses its own empty database on the test-db server so they cannot affect each other.
  */
 @DisplayName("Flyway upgrade from V7 on real PostgreSQL")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ExtendWith(PostgresIntegrationTest.PostgresAvailable.class)
 class MigrationUpgradePostgresTest {
 
-    private PostgreSQLContainer<?> postgres;
-    private int dbCounter;
-
-    @BeforeAll
-    void start() {
-        postgres = new PostgreSQLContainer<>("postgres:16");
-        postgres.start();
-    }
+    private final List<String> databases = new ArrayList<>();
 
     @AfterAll
-    void stop() {
-        if (postgres != null) postgres.stop();
+    void dropDatabases() {
+        databases.forEach(PostgresIntegrationTest::dropDatabase);
     }
 
     private String newDatabase() throws Exception {
-        String name = "upgrade_" + (++dbCounter);
-        try (Connection c = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
-             Statement s = c.createStatement()) {
-            s.execute("create database " + name);
-        }
-        return postgres.getJdbcUrl().replaceAll("/[^/?]+(\\?|$)", "/" + name + "$1");
+        String name = "upgrade_" + UUID.randomUUID().toString().replace("-", "");
+        databases.add(name);
+        return PostgresIntegrationTest.createDatabase(name);
     }
 
     private Flyway flyway(String url, String target) {
         return Flyway.configure()
-                .dataSource(url, postgres.getUsername(), postgres.getPassword())
+                .dataSource(url, PostgresIntegrationTest.user(), PostgresIntegrationTest.password())
                 .locations("classpath:db/migration")
                 .placeholderReplacement(false)
                 .target(target)
@@ -62,7 +50,7 @@ class MigrationUpgradePostgresTest {
     }
 
     private Connection connect(String url) throws Exception {
-        return DriverManager.getConnection(url, postgres.getUsername(), postgres.getPassword());
+        return DriverManager.getConnection(url, PostgresIntegrationTest.user(), PostgresIntegrationTest.password());
     }
 
     private static List<String> list(Statement s, String sql) throws Exception {
@@ -204,7 +192,7 @@ class MigrationUpgradePostgresTest {
     void demoSeedMatchesRealm() throws Exception {
         String url = newDatabase();
         Flyway.configure()
-                .dataSource(url, postgres.getUsername(), postgres.getPassword())
+                .dataSource(url, PostgresIntegrationTest.user(), PostgresIntegrationTest.password())
                 .locations("classpath:db/migration", "classpath:db/demo")
                 .placeholderReplacement(false)
                 .load().migrate();

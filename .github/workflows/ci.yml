@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend tests (PostgreSQL via Testcontainers)
+    name: Backend tests (PostgreSQL via the test-db service)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -29,10 +29,16 @@ jobs:
           java-version: "21"
           cache: maven
 
-      # REQUIRE_PG=true: a PostgreSQL test that cannot start fails the build instead of being skipped.
+      # The PostgreSQL tests read TEST_PG_URL and fail when it is missing, so they cannot be skipped.
+      - name: Start the test database
+        working-directory: .
+        run: |
+          printf 'DB_PASSWORD=ci\nKEYCLOAK_ADMIN_PASSWORD=ci\nDEMO_PASSWORD=ci\nBACKEND_CLIENT_SECRET=ci\n' > .env
+          docker compose up -d --wait test-db
+
       - name: Build and run the full suite
         env:
-          REQUIRE_PG: "true"
+          TEST_PG_URL: jdbc:postgresql://127.0.0.1:5544/postgres
         run: mvn -B verify
 
       - name: Summary (counts and coverage from this run)

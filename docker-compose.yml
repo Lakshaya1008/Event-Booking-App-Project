@@ -26,6 +26,25 @@ services:
       timeout: 3s
       retries: 20
 
+  # Throwaway PostgreSQL for the backend's integration tests only; the app never uses it.
+  #   docker compose up -d test-db   then   export TEST_PG_URL=jdbc:postgresql://127.0.0.1:5544/postgres
+  # No password: it listens on this computer only (127.0.0.1) and keeps its data in memory.
+  test-db:
+    image: postgres:16
+    profiles: ["test"]
+    ports:
+      - "127.0.0.1:5544:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   keycloak:
     # Pinned: the Admin REST API changes between major versions. To upgrade, test on a branch first.
     image: quay.io/keycloak/keycloak:26.1.4

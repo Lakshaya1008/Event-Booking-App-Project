@@ -72,16 +72,17 @@ cd ../../Frontend && npm ci && npm run dev  # web app on :5173
 ## Tests
 
 ```bash
+docker compose up -d test-db                                   # throwaway PostgreSQL on 127.0.0.1:5544
+export TEST_PG_URL=jdbc:postgresql://127.0.0.1:5544/postgres   # PowerShell: $env:TEST_PG_URL = "..."
 cd Backend/tickets
-mvn test                          # H2 for most tests; PostgreSQL tests are skipped without Docker
-REQUIRE_PG=true mvn verify        # everything, PostgreSQL tests included; a PG test that cannot start FAILS
+mvn verify                        # the whole suite, PostgreSQL tests included
 ```
 
-PostgreSQL tests start `postgres:16` with Testcontainers. Without Docker, point them at an empty database with `TEST_PG_URL`, `TEST_PG_USER` and `TEST_PG_PASSWORD`. CI runs `REQUIRE_PG=true mvn verify` on every push and pull request and publishes the counts and coverage in the run summary.
+The PostgreSQL tests use the `test-db` service from `docker-compose.yml`. It needs the `.env` from the Run section, because Compose reads the whole file. If `TEST_PG_URL` is not set they fail instead of being skipped. Each run creates its own empty database on that server and drops it afterwards. CI starts `test-db` and runs `mvn verify` on every push and pull request, and publishes the counts and coverage in the run summary.
 
 ### Results
 
-Measured on a laptop-class Linux container with Docker 29, Java 21, `REQUIRE_PG=true mvn verify`, commit `ea1eb94`:
+Measured on a laptop-class Linux container with Docker 29, Java 21, `mvn verify` with `test-db`, commit `ea1eb94`:
 
 | | |
 |---|---|
