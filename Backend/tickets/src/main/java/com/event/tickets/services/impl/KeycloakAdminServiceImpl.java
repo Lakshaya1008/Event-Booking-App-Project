@@ -307,6 +307,21 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
         }
     }
 
+    /**
+     * Splits a display name at its last space: "Mary Ann Smith" gives "Mary Ann" and "Smith". A
+     * single word is used for both parts, because Keycloak needs a non-empty last name.
+     */
+    private static String[] splitName(String name) {
+        String trimmed = name == null ? "" : name.trim().replaceAll("\\s+", " ");
+        if (trimmed.isEmpty()) {
+            return new String[] {"User", "User"};
+        }
+        int space = trimmed.lastIndexOf(' ');
+        return space < 0
+                ? new String[] {trimmed, trimmed}
+                : new String[] {trimmed.substring(0, space), trimmed.substring(space + 1)};
+    }
+
     @Override
     public UUID createUser(String email, String password, String name) {
         log.info("Creating new user in Keycloak: email={}, name={}", email, name);
@@ -330,7 +345,11 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
             String normalizedEmail = email.trim().toLowerCase();
             userRep.setUsername(normalizedEmail);
             userRep.setEmail(normalizedEmail);
-            userRep.setFirstName(name);
+            // Keycloak 26 refuses a password login ("Account is not fully set up") unless both first and
+            // last name are present, so the single name we hold is split into the two.
+            String[] names = splitName(name);
+            userRep.setFirstName(names[0]);
+            userRep.setLastName(names[1]);
             userRep.setEnabled(false); // Disable until admin approval
             userRep.setEmailVerified(false); // Can be set to true if email verification not required
             userRep.setRequiredActions(java.util.Collections.emptyList()); // Prevent Keycloak from setting default required actions
