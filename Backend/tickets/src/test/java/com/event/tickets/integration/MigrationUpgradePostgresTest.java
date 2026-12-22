@@ -218,4 +218,35 @@ class MigrationUpgradePostgresTest {
         realm.get("users").forEach(u -> assertThat(u.get("credentials").get(0).get("value").asText())
                 .as("the demo password comes from the environment, not from the file").isEqualTo("${DEMO_PASSWORD}"));
     }
+
+    @Test
+    @DisplayName("V12: a demo database that already ran V100 still takes V12, because the demo profile allows out-of-order")
+    void v12OnDatabaseThatAlreadyRanDemoData() throws Exception {
+        String url = newDatabase();
+        flyway(url, "11").migrate();
+        Flyway.configure()
+                .dataSource(url, PostgresIntegrationTest.user(), PostgresIntegrationTest.password())
+                .locations("classpath:db/demo").placeholderReplacement(false).validateOnMigrate(false).load().migrate();
+
+        Flyway both = Flyway.configure()
+                .dataSource(url, PostgresIntegrationTest.user(), PostgresIntegrationTest.password())
+                .locations("classpath:db/migration", "classpath:db/demo").placeholderReplacement(false).load();
+        assertThatThrownBy(both::migrate).as("without the setting, V12 is refused after V100")
+                .hasMessageContaining("Validate failed");
+
+        org.springframework.core.env.PropertySource<?> demo =
+                new org.springframework.core.io.support.ResourcePropertySource(
+                        new org.springframework.core.io.ClassPathResource("application-demo.properties"));
+        assertThat(demo.getProperty("spring.flyway.out-of-order")).as("the demo profile's setting").hasToString("true");
+        Flyway.configure()
+                .dataSource(url, PostgresIntegrationTest.user(), PostgresIntegrationTest.password())
+                .locations("classpath:db/migration", "classpath:db/demo").placeholderReplacement(false)
+                .outOfOrder(Boolean.parseBoolean(String.valueOf(demo.getProperty("spring.flyway.out-of-order"))))
+                .load().migrate();
+
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            assertThat(list(s, "select confdeltype::text from pg_constraint where conname = 'audit_logs_event_id_fkey'"))
+                    .as("V12 applied: the audit reference is ON DELETE SET NULL").containsExactly("n");
+        }
+    }
 }
