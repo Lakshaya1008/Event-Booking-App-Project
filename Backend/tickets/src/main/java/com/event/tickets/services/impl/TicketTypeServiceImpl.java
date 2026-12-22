@@ -184,7 +184,11 @@ public class TicketTypeServiceImpl implements TicketTypeService {
 
         // Pricing.
         BigDecimal basePrice = ticketType.getPrice();
-        Optional<Discount> activeDiscount = discountService.findActiveDiscount(ticketTypeId);
+        // Free tickets get no discount (calculateFinalPrice rejects a zero base price,
+        // so an old discount on a free type used to make every purchase fail).
+        Optional<Discount> activeDiscount = basePrice.compareTo(BigDecimal.ZERO) > 0
+                ? discountService.findActiveDiscount(ticketTypeId)
+                : Optional.empty();
         BigDecimal finalPrice;
         BigDecimal discountAmount;
         if (activeDiscount.isPresent()) {

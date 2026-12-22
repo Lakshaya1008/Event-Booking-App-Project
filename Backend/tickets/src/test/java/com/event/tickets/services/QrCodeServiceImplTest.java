@@ -257,7 +257,8 @@ class QrCodeServiceImplTest {
         @DisplayName("returns decoded bytes for purchaser")
         void returnsBytesForPurchaser() {
             when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
-            when(qrCodeRepository.findByTicketIdAndTicketPurchaserId(ticketId, userId))
+            // Access is checked first, then the ticket's active QR code is used (buyer or organizer).
+            when(qrCodeRepository.findByTicketIdAndStatus(ticketId, QrCodeStatusEnum.ACTIVE))
                     .thenReturn(Optional.of(activeQrCode));
 
             byte[] result = service.getQrCodeImageForUserAndTicket(userId, ticketId);
@@ -270,7 +271,7 @@ class QrCodeServiceImplTest {
         @DisplayName("throws QrCodeNotFoundException when not found for purchaser")
         void throwsWhenNotFoundForPurchaser() {
             when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
-            when(qrCodeRepository.findByTicketIdAndTicketPurchaserId(ticketId, userId))
+            when(qrCodeRepository.findByTicketIdAndStatus(ticketId, QrCodeStatusEnum.ACTIVE))
                     .thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.getQrCodeImageForUserAndTicket(userId, ticketId))

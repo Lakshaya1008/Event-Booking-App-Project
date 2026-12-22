@@ -7,25 +7,143 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import jakarta.annotation.PreDestroy;
+import java.time.Duration;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Writes and reads audit logs.
+ *
+ * Inside a transaction the audit row is saved in THAT transaction, on the caller's own
+ * connection. It therefore commits or rolls back together with the action it records: if the
+ * action is committed, so is its audit row, and a crash cannot separate them. It also needs no
+ * second pooled connection while the caller holds row locks (a separate REQUIRES_NEW write there
+ * exhausted the pool under 500 concurrent buyers and stalled the app).
+ *
+ * A failed attempt is usually recorded and then the caller throws, which rolls the row back with
+ * everything else. For that case only, a copy is written after the rollback by a small background
+ * writer. That one write is best effort (a crash or a full queue loses it, with an ERROR log);
+ * successful actions never depend on it.
+ *
+ * Outside a transaction the row is written immediately in its own transaction. So is a row saved
+ * from a read-only transaction, because nothing is written in one and the row would be lost.
+ */
 @Service
+@Slf4j
 public class AuditLogService {
 
     private final AuditLogRepository auditLogRepository;
+    private final TransactionTemplate newTransaction;
+    private final ThreadPoolExecutor writer = new ThreadPoolExecutor(
+            2, 2, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(10_000),
+            r -> {
+                Thread t = new Thread(r, "audit-writer");
+                t.setDaemon(true);
+                return t;
+            });
 
-    public AuditLogService(AuditLogRepository auditLogRepository) {
+    public AuditLogService(AuditLogRepository auditLogRepository,
+                           PlatformTransactionManager transactionManager) {
         this.auditLogRepository = auditLogRepository;
+        this.newTransaction = new TransactionTemplate(transactionManager);
+        this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**
-     * Saves an audit log in a NEW transaction so that audit failures never
-     * roll back the business operation that triggered them.
+     * Records an audit log. Inside a transaction the row is saved with it (see class comment) and,
+     * if that transaction rolls back, written again afterwards. Outside one, or inside a read-only
+     * one, it is written at once in its own transaction and a failure is only logged.
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveAuditLog(AuditLog auditLog) {
-        auditLogRepository.save(auditLog);
+        if (TransactionSynchronizationManager.isActualTransactionActive()
+                && !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            auditLogRepository.save(auditLog);
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == STATUS_ROLLED_BACK) {
+                            submit(copyWithoutId(auditLog));
+                        }
+                    }
+                });
+            }
+        } else {
+            write(auditLog);
+        }
+    }
+
+    /**
+     * The first save gave the original its generated id. Saving that same object again would look
+     * like an update of a row that the rollback removed and fail, so the rewrite is a new entry.
+     */
+    private static AuditLog copyWithoutId(AuditLog a) {
+        return AuditLog.builder()
+                .action(a.getAction())
+                .actor(a.getActor())
+                .targetUser(a.getTargetUser())
+                .event(a.getEvent())
+                .resourceType(a.getResourceType())
+                .resourceId(a.getResourceId())
+                .details(a.getDetails())
+                .ipAddress(a.getIpAddress())
+                .userAgent(a.getUserAgent())
+                .build();
+    }
+
+    private void submit(AuditLog auditLog) {
+        try {
+            writer.execute(() -> write(auditLog));
+        } catch (RejectedExecutionException e) {
+            log.error("Audit queue full, audit log dropped: action={}", auditLog.getAction());
+        }
+    }
+
+    private void write(AuditLog auditLog) {
+        try {
+            newTransaction.executeWithoutResult(status -> auditLogRepository.save(auditLog));
+        } catch (Exception e) {
+            log.error("Failed to write audit log: action={}, error={}", auditLog.getAction(), e.getMessage());
+        }
+    }
+
+    /**
+     * Waits until every queued audit write has finished. For tests and for shutdown.
+     * Returns false if the writes did not finish in time.
+     */
+    public boolean awaitPendingWrites(Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline) {
+            if (writer.getCompletedTaskCount() >= writer.getTaskCount()) {
+                return true;
+            }
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
+    }
+
+    @PreDestroy
+    void shutdown() throws InterruptedException {
+        writer.shutdown();
+        if (!writer.awaitTermination(10, TimeUnit.SECONDS)) {
+            log.warn("Audit writer did not finish within 10s; {} audit logs not written",
+                    writer.getQueue().size());
+        }
     }
 
     /** Returns all audit logs — ADMIN use only. */

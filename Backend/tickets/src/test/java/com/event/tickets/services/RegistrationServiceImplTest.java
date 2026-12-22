@@ -21,6 +21,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -76,7 +77,7 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             doNothing().when(keycloakAdminService).activateUser(any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
         }
 
         @Test
@@ -123,7 +124,45 @@ class RegistrationServiceImplTest {
         @DisplayName("sends registration email")
         void sendsRegistrationEmail() {
             service.register(request);
-            verify(emailService).sendRegistrationEmail("newuser@test.com", "New User");
+            verify(emailService).sendRegistrationEmail("newuser@test.com", "New User", false);
+        }
+    }
+
+    // ── Existing identity-provider accounts ──────────────────────────────────
+
+    @Nested
+    @DisplayName("Email already has a Keycloak account")
+    class ExistingKeycloakAccount {
+
+        @Test
+        @DisplayName("is refused, and that account is never touched or deleted")
+        void existingKeycloakAccount_isRefusedAndNeverDeleted() {
+            UUID someoneElse = UUID.randomUUID();
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+            when(keycloakAdminService.getUserIdByEmail(anyString())).thenReturn(someoneElse);
+
+            assertThatThrownBy(() -> service.register(request))
+                    .isInstanceOf(EmailAlreadyInUseException.class);
+
+            verify(keycloakAdminService, never()).createUser(any(), any(), any());
+            verify(keycloakAdminService, never()).assignRoleToUser(any(), any());
+            verify(keycloakAdminService, never()).deleteUser(any());
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("an account this request created IS removed when a later step fails")
+        void ownAccount_isRolledBackOnFailure() {
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+            when(keycloakAdminService.getUserIdByEmail(anyString())).thenReturn(null);
+            when(keycloakAdminService.createUser(any(), any(), any())).thenReturn(keycloakUserId);
+            doThrow(new RuntimeException("role failure"))
+                    .when(keycloakAdminService).assignRoleToUser(any(), any());
+
+            assertThatThrownBy(() -> service.register(request))
+                    .isInstanceOf(RegistrationException.class);
+
+            verify(keycloakAdminService, atLeastOnce()).deleteUser(keycloakUserId);
         }
     }
 
@@ -132,6 +171,25 @@ class RegistrationServiceImplTest {
     @Nested
     @DisplayName("Non-ATTENDEE registration (with invite code) → PENDING")
     class InviteCodePendingPath {
+
+        @Test
+        @DisplayName("welcome email is told approval is required (it used to say pending for everyone)")
+        void organizerInvite_emailSaysApprovalRequired() {
+            InviteCode inviteCode = pendingInviteCode("ORGANIZER", null);
+            request.setInviteCode("ABCD-EFGH-IJKL-MNOP");
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+            when(inviteCodeRepository.findByCodeForUpdate("ABCD-EFGH-IJKL-MNOP")).thenReturn(Optional.of(inviteCode));
+            when(keycloakAdminService.getUserIdByEmail(anyString())).thenReturn(null);
+            when(keycloakAdminService.createUser(any(), any(), any())).thenReturn(keycloakUserId);
+            doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
+            when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
+
+            service.register(request);
+
+            verify(emailService).sendRegistrationEmail("newuser@test.com", "New User", true);
+        }
 
         @Test
         @DisplayName("ORGANIZER invite → PENDING, Keycloak NOT activated at registration")
@@ -146,7 +204,7 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             RegisterResponseDto result = service.register(request);
 
@@ -184,7 +242,7 @@ class RegistrationServiceImplTest {
             when(eventRepository.findById(eventId)).thenReturn(Optional.of(staffEvent));
             when(eventRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             var response = service.register(request);
 
@@ -214,7 +272,7 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             service.register(request);
 
@@ -307,7 +365,7 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             doNothing().when(keycloakAdminService).activateUser(any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any());
+            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
         }
 
         @Test
@@ -337,6 +395,88 @@ class RegistrationServiceImplTest {
             service.register(request);
             // auditLogService must have been called at least twice (ATTEMPT + SUCCESS)
             verify(auditLogService, atLeast(2)).saveAuditLog(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("claimExistingAccount (Keycloak account without a local record)")
+    class ClaimExistingAccount {
+
+        @Test
+        @DisplayName("an ATTENDEE-only account is linked and approved")
+        void attendeeLinked() {
+            when(userRepository.findById(keycloakUserId)).thenReturn(Optional.empty());
+            when(userRepository.existsByEmail("console@test.com")).thenReturn(false);
+
+            RegisterResponseDto result = service.claimExistingAccount(
+                    keycloakUserId, "Console@Test.com", "Console User", List.of("ATTENDEE"));
+
+            ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+            verify(userRepository).save(saved.capture());
+            assertThat(saved.getValue().getId()).isEqualTo(keycloakUserId);
+            assertThat(saved.getValue().getEmail()).isEqualTo("console@test.com");
+            assertThat(saved.getValue().getApprovalStatus()).isEqualTo(ApprovalStatus.APPROVED);
+            assertThat(result.isRequiresApproval()).isFalse();
+            verify(keycloakAdminService, never()).deleteUser(any());
+            // roles come from the token: asking Keycloak would fail, the local row does not exist yet
+            verify(keycloakAdminService, never()).getUserRoles(any());
+        }
+
+        @Test
+        @DisplayName("an account holding ORGANIZER is linked but stays PENDING for an admin")
+        void privilegedNeedsApproval() {
+            when(userRepository.findById(keycloakUserId)).thenReturn(Optional.empty());
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+
+            RegisterResponseDto result = service.claimExistingAccount(
+                    keycloakUserId, "org@test.com", "Org", List.of("ORGANIZER"));
+
+            ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+            verify(userRepository).save(saved.capture());
+            assertThat(saved.getValue().getApprovalStatus()).isEqualTo(ApprovalStatus.PENDING);
+            assertThat(result.isRequiresApproval()).isTrue();
+        }
+
+        @Test
+        @DisplayName("a different local user with the same email: 409, nothing saved")
+        void emailTakenByAnotherUser() {
+            when(userRepository.findById(keycloakUserId)).thenReturn(Optional.empty());
+            when(userRepository.existsByEmail("taken@test.com")).thenReturn(true);
+
+            assertThatThrownBy(() -> service.claimExistingAccount(keycloakUserId, "taken@test.com", "X", List.of()))
+                    .isInstanceOf(EmailAlreadyInUseException.class);
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("calling it again for a user that already exists changes nothing")
+        void idempotent() {
+            User existing = new User();
+            existing.setId(keycloakUserId);
+            existing.setApprovalStatus(ApprovalStatus.APPROVED);
+            when(userRepository.findById(keycloakUserId)).thenReturn(Optional.of(existing));
+
+            service.claimExistingAccount(keycloakUserId, "a@test.com", "A", List.of());
+
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("ADMIN and STAFF accounts are linked as PENDING too; no roles at all is approved")
+        void otherRoles() {
+            when(userRepository.findById(any())).thenReturn(Optional.empty());
+            when(userRepository.existsByEmail(anyString())).thenReturn(false);
+
+            assertThat(service.claimExistingAccount(UUID.randomUUID(), "a1@test.com", "A", List.of("ADMIN")).isRequiresApproval()).isTrue();
+            assertThat(service.claimExistingAccount(UUID.randomUUID(), "a2@test.com", "A", List.of("STAFF")).isRequiresApproval()).isTrue();
+            assertThat(service.claimExistingAccount(UUID.randomUUID(), "a3@test.com", "A", List.of()).isRequiresApproval()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a token without an email is refused")
+        void noEmail() {
+            assertThatThrownBy(() -> service.claimExistingAccount(keycloakUserId, " ", "A", List.of()))
+                    .isInstanceOf(RegistrationException.class);
         }
     }
 

@@ -88,6 +88,34 @@ class DiscountServiceImplTest {
                 .validTo(LocalDateTime.now().plusDays(30))
                 .active(true)
                 .build();
+
+        // Every discount method now confirms the ticket type belongs to the event in the URL.
+        lenient().when(ticketTypeRepository.findByIdAndEventId(ticketTypeId, eventId))
+                .thenReturn(Optional.of(ticketType));
+    }
+
+    @Test
+    @DisplayName("rejects a ticket type that belongs to a different event")
+    void rejectsTicketTypeOfAnotherEvent() {
+        UUID otherEventId = UUID.randomUUID();
+        when(ticketTypeRepository.findByIdAndEventId(ticketTypeId, otherEventId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.listDiscounts(organizerId, otherEventId, ticketTypeId))
+                .isInstanceOf(TicketTypeNotFoundException.class);
+        assertThatThrownBy(() -> service.deleteDiscount(organizerId, otherEventId, ticketTypeId, discountId))
+                .isInstanceOf(TicketTypeNotFoundException.class);
+        verify(discountRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("rejects a discount on a free ticket type")
+    void rejectsDiscountOnFreeTicketType() {
+        ticketType.setPrice(BigDecimal.ZERO);
+
+        assertThatThrownBy(() -> service.createDiscount(organizerId, eventId, ticketTypeId, buildRequest(true)))
+                .isInstanceOf(InvalidInputException.class)
+                .hasMessageContaining("free");
+        verify(discountRepository, never()).save(any());
     }
 
     private CreateDiscountRequestDto buildRequest(boolean active) {
@@ -110,7 +138,6 @@ class DiscountServiceImplTest {
         @DisplayName("FIX #6 — allows new discount when existing one is expired (active=true but validTo past)")
         void allowsNewDiscountWhenExistingIsExpired() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(ticketTypeRepository.findById(ticketTypeId)).thenReturn(Optional.of(ticketType));
             when(discountRepository.existsActiveDiscountForTicketType(eq(ticketTypeId), any(LocalDateTime.class)))
                     .thenReturn(false);
             when(discountRepository.save(any())).thenAnswer(inv -> {
@@ -128,7 +155,6 @@ class DiscountServiceImplTest {
         @DisplayName("throws DiscountAlreadyExistsException when active discount exists")
         void throwsWhenActiveDiscountExists() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(ticketTypeRepository.findById(ticketTypeId)).thenReturn(Optional.of(ticketType));
             when(discountRepository.existsActiveDiscountForTicketType(eq(ticketTypeId), any(LocalDateTime.class)))
                     .thenReturn(true);
 
@@ -141,7 +167,6 @@ class DiscountServiceImplTest {
         @DisplayName("FIX 2 — rejects discount with validFrom in the past")
         void rejectsDiscountWithPastValidFrom() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(ticketTypeRepository.findById(ticketTypeId)).thenReturn(Optional.of(ticketType));
 
             CreateDiscountRequestDto req = buildRequest(true);
             req.setValidFrom(LocalDateTime.now().minusDays(3));
@@ -158,7 +183,6 @@ class DiscountServiceImplTest {
         @DisplayName("throws when validTo is before validFrom")
         void throwsWhenInvalidDateRange() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(ticketTypeRepository.findById(ticketTypeId)).thenReturn(Optional.of(ticketType));
 
             CreateDiscountRequestDto req = buildRequest(true);
             req.setValidFrom(LocalDateTime.now().plusDays(10));
@@ -173,7 +197,6 @@ class DiscountServiceImplTest {
         @DisplayName("throws when PERCENTAGE discount value exceeds 100")
         void throwsWhenPercentageOver100() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(ticketTypeRepository.findById(ticketTypeId)).thenReturn(Optional.of(ticketType));
 
             CreateDiscountRequestDto req = buildRequest(true);
             req.setDiscountType(DiscountType.PERCENTAGE);
@@ -188,7 +211,6 @@ class DiscountServiceImplTest {
         @DisplayName("passes LocalDateTime.now() to existsActiveDiscountForTicketType")
         void passesNowToRepository() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(ticketTypeRepository.findById(ticketTypeId)).thenReturn(Optional.of(ticketType));
             when(discountRepository.existsActiveDiscountForTicketType(any(), any())).thenReturn(false);
             when(discountRepository.save(any())).thenAnswer(inv -> {
                 Discount d = inv.getArgument(0);
@@ -265,7 +287,7 @@ class DiscountServiceImplTest {
             // 50 full-price tickets exist — but 0 discounted tickets
             when(ticketRepository.countDiscountedActiveByTicketTypeId(ticketTypeId, TicketStatusEnum.CANCELLED, BigDecimal.ZERO))
                     .thenReturn(0);
-            when(discountRepository.existsActiveDiscountForTicketType(any(), any())).thenReturn(false);
+            when(discountRepository.existsOtherActiveDiscountForTicketType(any(), any(), any())).thenReturn(false);
             when(discountRepository.save(any())).thenReturn(existingDiscount);
 
             // Changing PERCENTAGE → FIXED_AMOUNT should be allowed because no discounted tickets exist
@@ -283,7 +305,7 @@ class DiscountServiceImplTest {
             when(discountRepository.findById(discountId)).thenReturn(Optional.of(existingDiscount));
             when(ticketRepository.countDiscountedActiveByTicketTypeId(ticketTypeId, TicketStatusEnum.CANCELLED, BigDecimal.ZERO))
                     .thenReturn(0);
-            when(discountRepository.existsActiveDiscountForTicketType(any(), any())).thenReturn(false);
+            when(discountRepository.existsOtherActiveDiscountForTicketType(any(), any(), any())).thenReturn(false);
             when(discountRepository.save(any())).thenReturn(existingDiscount);
 
             CreateDiscountRequestDto req = buildUpdateRequest(DiscountType.FIXED_AMOUNT, new BigDecimal("10"));
@@ -299,7 +321,7 @@ class DiscountServiceImplTest {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
             when(discountRepository.findById(discountId)).thenReturn(Optional.of(existingDiscount));
             // type and value unchanged — discounted ticket count not checked
-            when(discountRepository.existsActiveDiscountForTicketType(any(), any())).thenReturn(false);
+            when(discountRepository.existsOtherActiveDiscountForTicketType(any(), any(), any())).thenReturn(false);
             when(discountRepository.save(any())).thenReturn(existingDiscount);
 
             // Same type (PERCENTAGE) same value (20) as existingDiscount — only description changes
@@ -321,7 +343,7 @@ class DiscountServiceImplTest {
             when(discountRepository.findById(discountId)).thenReturn(Optional.of(existingDiscount));
             when(ticketRepository.countDiscountedActiveByTicketTypeId(ticketTypeId, TicketStatusEnum.CANCELLED, BigDecimal.ZERO))
                     .thenReturn(0);
-            when(discountRepository.existsActiveDiscountForTicketType(any(), any())).thenReturn(false);
+            when(discountRepository.existsOtherActiveDiscountForTicketType(any(), any(), any())).thenReturn(false);
             when(discountRepository.save(any())).thenReturn(existingDiscount);
 
             CreateDiscountRequestDto req = buildUpdateRequest(DiscountType.PERCENTAGE, new BigDecimal("20"));
@@ -340,7 +362,7 @@ class DiscountServiceImplTest {
             when(discountRepository.findById(discountId)).thenReturn(Optional.of(existingDiscount));
             when(ticketRepository.countDiscountedActiveByTicketTypeId(ticketTypeId, TicketStatusEnum.CANCELLED, BigDecimal.ZERO))
                     .thenReturn(0);
-            when(discountRepository.existsActiveDiscountForTicketType(eq(ticketTypeId), any(LocalDateTime.class)))
+            when(discountRepository.existsOtherActiveDiscountForTicketType(eq(ticketTypeId), any(LocalDateTime.class), eq(discountId)))
                     .thenReturn(true);
 
             CreateDiscountRequestDto req = buildUpdateRequest(DiscountType.PERCENTAGE, new BigDecimal("20"));

@@ -26,16 +26,22 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class RateLimitingFilter implements Filter {
 
+    /** Upper bound per cache, so a flood of distinct clients cannot grow memory without limit. */
+    static final long MAX_TRACKED_CLIENTS = 100_000;
+
     private final Cache<String, Bucket> ipBuckets = Caffeine.newBuilder()
             .expireAfterAccess(1, TimeUnit.HOURS)
+            .maximumSize(MAX_TRACKED_CLIENTS)
             .build();
 
     private final Cache<String, Bucket> authBuckets = Caffeine.newBuilder()
             .expireAfterAccess(1, TimeUnit.HOURS)
+            .maximumSize(MAX_TRACKED_CLIENTS)
             .build();
 
     private final Cache<String, Bucket> userBuckets = Caffeine.newBuilder()
             .expireAfterAccess(1, TimeUnit.HOURS)
+            .maximumSize(MAX_TRACKED_CLIENTS)
             .build();
 
     @Override
@@ -115,11 +121,13 @@ public class RateLimitingFilter implements Filter {
         return null;
     }
 
+    /**
+     * The address of the client as the servlet container sees it. X-Forwarded-For is NOT read
+     * here: any caller can send that header and would get a fresh bucket per request. Behind a
+     * proxy that you list in server.tomcat.remoteip.internal-proxies, server.forward-headers-strategy=native
+     * makes the container resolve the real client address into getRemoteAddr() (see application.properties).
+     */
     private String getClientIP(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
         return request.getRemoteAddr();
     }
 }

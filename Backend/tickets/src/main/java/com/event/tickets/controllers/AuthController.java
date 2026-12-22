@@ -4,10 +4,16 @@ import com.event.tickets.domain.dtos.RegisterRequestDto;
 import com.event.tickets.domain.dtos.RegisterResponseDto;
 import com.event.tickets.services.RegistrationService;
 import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -59,5 +65,36 @@ public class AuthController {
       log.error("Registration failed: email={}, error={}", request.getEmail(), e.getMessage());
       throw e; // Let GlobalExceptionHandler handle the response
     }
+  }
+
+  /**
+   * Links the caller's own identity-provider account to a local user record. Needs a valid token,
+   * which is the proof that the caller owns the account (see {@link RegistrationService#claimExistingAccount}).
+   * The approval gate does not apply: this is how an account without a local record gets one.
+   */
+  @PostMapping("/claim-account")
+  public ResponseEntity<RegisterResponseDto> claimAccount(
+      @AuthenticationPrincipal Jwt jwt, Authentication authentication) {
+    if (jwt == null || jwt.getSubject() == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    UUID userId;
+    try {
+      userId = UUID.fromString(jwt.getSubject());
+    } catch (IllegalArgumentException e) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    String name = jwt.getClaimAsString("name");
+    if (name == null) {
+      name = jwt.getClaimAsString("preferred_username");
+    }
+    // The roles the token already grants (SecurityConfig turns them into ROLE_* authorities).
+    List<String> roles = authentication.getAuthorities().stream()
+        .map(GrantedAuthority::getAuthority)
+        .filter(a -> a.startsWith("ROLE_"))
+        .map(a -> a.substring("ROLE_".length()))
+        .toList();
+    return ResponseEntity.ok(
+        registrationService.claimExistingAccount(userId, jwt.getClaimAsString("email"), name, roles));
   }
 }

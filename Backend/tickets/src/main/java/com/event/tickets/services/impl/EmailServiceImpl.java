@@ -47,7 +47,15 @@ public class EmailServiceImpl implements EmailService {
     private boolean emailEnabled;
 
     @Override
-    public void sendRegistrationEmail(String toEmail, String userName) {
+    public void sendRegistrationEmail(String toEmail, String userName, boolean requiresApproval) {
+        if (!requiresApproval) {
+            send(toEmail, userName,
+                    "Welcome to Event Booking Platform",
+                    "Hello " + userName + ",\n\n"
+                            + "Your account is ready. You can log in now and start browsing events.\n\n"
+                            + "Regards,\nEvent Booking Platform");
+            return;
+        }
         send(toEmail, userName,
                 "Registration received — pending approval",
                 "Hello " + userName + ",\n\n"

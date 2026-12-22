@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -68,4 +69,21 @@ public class AuditLog {
   @CreatedDate
   @Column(name = "created_at", nullable = false, updatable = false)
   private LocalDateTime createdAt;
+
+  /**
+   * The client address and user agent come from request headers, and details often holds an
+   * exception message. A value longer than its column would fail the insert, and that insert now
+   * shares the transaction of the action it records, so it would fail that action too.
+   */
+  @PrePersist
+  void fitColumns() {
+    resourceType = cut(resourceType, 50);
+    details = cut(details, 1000);
+    ipAddress = cut(ipAddress, 45);
+    userAgent = cut(userAgent, 255);
+  }
+
+  private static String cut(String value, int max) {
+    return value != null && value.length() > max ? value.substring(0, max) : value;
+  }
 }

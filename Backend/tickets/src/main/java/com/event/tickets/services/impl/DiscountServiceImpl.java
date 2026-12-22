@@ -42,27 +42,24 @@ public class DiscountServiceImpl implements DiscountService {
                                    CreateDiscountRequestDto request) {
         log.info("Creating discount for ticket type {} by organizer {}", ticketTypeId, organizerId);
 
-        authorizationService.requireOrganizerAccess(organizerId, eventId);
+        TicketType ticketType = requireOwnedTicketType(organizerId, eventId, ticketTypeId);
 
-        TicketType ticketType = ticketTypeRepository.findById(ticketTypeId)
-                .orElseThrow(() -> new TicketTypeNotFoundException(
-                        String.format("Ticket type with ID %s not found", ticketTypeId)));
-
-        if (!ticketType.getEvent().getId().equals(eventId)) {
-            throw new TicketTypeNotFoundException(
-                    String.format("Ticket type %s does not belong to event %s", ticketTypeId, eventId));
+        if (ticketType.getPrice() == null || ticketType.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            // A discount on a free ticket type made every purchase of it fail.
+            throw new InvalidInputException("Discounts can't be added to a free ticket type.");
         }
 
         validateDiscountRequest(request, true);  // enforceValidFromFuture = true on create
 
-        if (Boolean.TRUE.equals(request.getActive()) &&
+        // active defaults to true, so check whenever the new discount will be active,
+        // not only when the request says "active": true explicitly.
+        boolean activeValue = request.getActive() != null ? request.getActive() : true;
+        if (activeValue &&
                 discountRepository.existsActiveDiscountForTicketType(ticketTypeId, LocalDateTime.now())) {
             throw new DiscountAlreadyExistsException(String.format(
                     "An active discount already exists for ticket type %s. " +
                             "Only one active discount per ticket type is allowed.", ticketTypeId));
         }
-
-        boolean activeValue = request.getActive() != null ? request.getActive() : true;
 
         Discount discount = Discount.builder()
                 .ticketType(ticketType)
@@ -88,16 +85,8 @@ public class DiscountServiceImpl implements DiscountService {
                                    UUID discountId, CreateDiscountRequestDto request) {
         log.info("Updating discount {} by organizer {}", discountId, organizerId);
 
-        authorizationService.requireOrganizerAccess(organizerId, eventId);
-
-        Discount existing = discountRepository.findById(discountId)
-                .orElseThrow(() -> new DiscountNotFoundException(
-                        String.format("Discount with ID %s not found", discountId)));
-
-        if (!existing.getTicketType().getId().equals(ticketTypeId)) {
-            throw new DiscountNotFoundException(
-                    String.format("Discount %s does not belong to ticket type %s", discountId, ticketTypeId));
-        }
+        requireOwnedTicketType(organizerId, eventId, ticketTypeId);
+        Discount existing = requireDiscountOfTicketType(discountId, ticketTypeId);
 
         // Full-price tickets (discountApplied = 0) are not affected by discount definition changes.
         boolean changingTypeOrValue =
@@ -121,12 +110,16 @@ public class DiscountServiceImpl implements DiscountService {
 
         validateDiscountRequest(request, false);  // enforceValidFromFuture = false on update
 
-        if (Boolean.TRUE.equals(request.getActive()) && !existing.isActive()) {
-            if (discountRepository.existsActiveDiscountForTicketType(ticketTypeId, LocalDateTime.now())) {
-                throw new DiscountAlreadyExistsException(String.format(
-                        "Cannot activate discount %s. Another active discount exists for ticket type %s.",
-                        discountId, ticketTypeId));
-            }
+        // Check against the discount as it will be after this update. Checking only
+        // "inactive -> active" missed extending an expired-but-active discount while a
+        // newer one exists, which left two current discounts and broke purchases.
+        LocalDateTime now = LocalDateTime.now();
+        boolean willBeActive = request.getActive() != null ? request.getActive() : existing.isActive();
+        if (willBeActive && request.getValidTo().isAfter(now)
+                && discountRepository.existsOtherActiveDiscountForTicketType(ticketTypeId, now, discountId)) {
+            throw new DiscountAlreadyExistsException(String.format(
+                    "Cannot activate or extend discount %s. Another active discount exists for ticket type %s.",
+                    discountId, ticketTypeId));
         }
 
         existing.setDiscountType(request.getDiscountType());
@@ -146,14 +139,8 @@ public class DiscountServiceImpl implements DiscountService {
     @Override
     @Transactional
     public void deleteDiscount(UUID organizerId, UUID eventId, UUID ticketTypeId, UUID discountId) {
-        authorizationService.requireOrganizerAccess(organizerId, eventId);
-        Discount existing = discountRepository.findById(discountId)
-                .orElseThrow(() -> new DiscountNotFoundException(
-                        String.format("Discount with ID %s not found", discountId)));
-        if (!existing.getTicketType().getId().equals(ticketTypeId)) {
-            throw new DiscountNotFoundException(
-                    String.format("Discount %s does not belong to ticket type %s", discountId, ticketTypeId));
-        }
+        requireOwnedTicketType(organizerId, eventId, ticketTypeId);
+        Discount existing = requireDiscountOfTicketType(discountId, ticketTypeId);
         discountRepository.delete(existing);
         log.info("Deleted discount {}", discountId);
     }
@@ -164,18 +151,15 @@ public class DiscountServiceImpl implements DiscountService {
     @Transactional(readOnly = true)
     public Optional<Discount> getDiscount(UUID organizerId, UUID eventId,
                                           UUID ticketTypeId, UUID discountId) {
-        authorizationService.requireOrganizerAccess(organizerId, eventId);
-        Optional<Discount> discount = discountRepository.findById(discountId);
-        if (discount.isPresent() && !discount.get().getTicketType().getId().equals(ticketTypeId)) {
-            return Optional.empty();
-        }
-        return discount;
+        requireOwnedTicketType(organizerId, eventId, ticketTypeId);
+        return discountRepository.findById(discountId)
+                .filter(d -> d.getTicketType().getId().equals(ticketTypeId));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Discount> listDiscounts(UUID organizerId, UUID eventId, UUID ticketTypeId) {
-        authorizationService.requireOrganizerAccess(organizerId, eventId);
+        requireOwnedTicketType(organizerId, eventId, ticketTypeId);
         return discountRepository.findAllByTicketTypeId(ticketTypeId);
     }
 
@@ -194,6 +178,28 @@ public class DiscountServiceImpl implements DiscountService {
     }
 
     // ── PRIVATE HELPERS ───────────────────────────────────────────────────────
+
+    /**
+     * The caller must own the event, and the ticket type must belong to that event.
+     * Checking only the event let an organizer pass their own event ID with another
+     * organizer's ticket type and reach that organizer's discounts.
+     *
+     * Loading the ticket type here also keeps it in the session, so response mapping
+     * (ticketType.name) works after the transaction ends.
+     */
+    private TicketType requireOwnedTicketType(UUID organizerId, UUID eventId, UUID ticketTypeId) {
+        authorizationService.requireOrganizerAccess(organizerId, eventId);
+        return ticketTypeRepository.findByIdAndEventId(ticketTypeId, eventId)
+                .orElseThrow(() -> new TicketTypeNotFoundException(
+                        String.format("Ticket type %s not found for event %s", ticketTypeId, eventId)));
+    }
+
+    private Discount requireDiscountOfTicketType(UUID discountId, UUID ticketTypeId) {
+        return discountRepository.findById(discountId)
+                .filter(d -> d.getTicketType().getId().equals(ticketTypeId))
+                .orElseThrow(() -> new DiscountNotFoundException(
+                        String.format("Discount %s not found for ticket type %s", discountId, ticketTypeId)));
+    }
 
     /**
      * Validates discount request fields.

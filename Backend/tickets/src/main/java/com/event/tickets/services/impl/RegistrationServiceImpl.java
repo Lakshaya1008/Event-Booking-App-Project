@@ -24,6 +24,7 @@ import com.event.tickets.services.RegistrationService;
 import com.event.tickets.services.SystemUserProvider;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -65,7 +66,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                 "email=" + normalizedEmail + ",inviteCode=" + (normalizedInviteCode != null ? "PROVIDED" : "NONE"),
                 clientIp, userAgent);
 
-        UUID keycloakUserId = null;
+        UUID keycloakUserId = null; // set only for an account THIS request created, so rollback never touches anyone else's
         InviteCode inviteCode = null;
         String assignedRole = "ATTENDEE";
         UUID eventId = null;
@@ -92,12 +93,12 @@ public class RegistrationServiceImpl implements RegistrationService {
             // Step 3: Check Keycloak for existing user
             UUID existingKeycloakUserId = keycloakAdminService.getUserIdByEmail(normalizedEmail);
             if (existingKeycloakUserId != null) {
-                if (userRepository.existsById(existingKeycloakUserId)) {
-                    throw new RegistrationException("User already registered");
-                } else {
-                    keycloakUserId = existingKeycloakUserId;
-                    log.info("Reusing existing Keycloak user: userId={}", keycloakUserId);
-                }
+                // An account with this email already exists in Keycloak. We never adopt it: the
+                // caller has not proven they own it (no password check, no email verification),
+                // and rolling back later would delete someone else's account.
+                emitAuditEvent(null, null, null, AuditAction.REGISTRATION_FAILED,
+                        "email=" + normalizedEmail + ",reason=KEYCLOAK_ACCOUNT_EXISTS", clientIp, userAgent);
+                throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
             } else {
                 try {
                     keycloakUserId = keycloakAdminService.createUser(
@@ -175,10 +176,8 @@ public class RegistrationServiceImpl implements RegistrationService {
 
                     Event event = eventRepository.findById(inviteEventId)
                             .orElseThrow(() -> new RegistrationException("Event not found: " + inviteEventId));
-                    boolean alreadyAssigned = event.getStaff().stream()
-                            .anyMatch(s -> s.getId().equals(savedUser.getId()));
-                    if (!alreadyAssigned) {
-                        event.getStaff().add(savedUser);
+                    if (!event.hasStaff(savedUser.getId())) {
+                        event.addStaff(savedUser); // updates the owning side (User.staffingEvents) too
                         eventRepository.save(event);
                     }
                     log.info("STAFF user '{}' assigned to event '{}'", savedUser.getId(), eventId);
@@ -212,7 +211,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                     clientIp, userAgent);
 
             // Step 9: Send confirmation email (fire-and-forget)
-            emailService.sendRegistrationEmail(user.getEmail(), user.getName());
+            emailService.sendRegistrationEmail(user.getEmail(), user.getName(), requiresApproval);
 
             // Step 10: Build response
             RegisterResponseDto response = new RegisterResponseDto();
@@ -249,6 +248,54 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
             throw new RegistrationException("Registration failed: " + e.getMessage(), e);
         }
+    }
+
+    @Override
+    public RegisterResponseDto claimExistingAccount(UUID userId, String email, String name,
+                                                    Collection<String> roles) {
+        String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
+        if (normalizedEmail.isEmpty()) {
+            throw new RegistrationException("The token has no email address, so the account cannot be linked");
+        }
+
+        RegisterResponseDto response = new RegisterResponseDto();
+        response.setEmail(normalizedEmail);
+
+        User existing = userRepository.findById(userId).orElse(null);
+        if (existing != null) {
+            response.setMessage("Account is already set up.");
+            response.setRequiresApproval(existing.getApprovalStatus() != ApprovalStatus.APPROVED);
+            return response;
+        }
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
+        }
+
+        boolean privileged = roles != null && roles.stream().anyMatch(r ->
+                "ADMIN".equals(r) || "ORGANIZER".equals(r) || "STAFF".equals(r));
+
+        User user = new User();
+        user.setId(userId);
+        user.setEmail(normalizedEmail);
+        user.setName(name != null && !name.isBlank() ? name : normalizedEmail);
+        user.setApprovalStatus(privileged ? ApprovalStatus.PENDING : ApprovalStatus.APPROVED);
+        if (!privileged) {
+            user.setApprovedAt(LocalDateTime.now());
+        }
+        try {
+            userRepository.save(user);
+        } catch (DataIntegrityViolationException e) {
+            throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
+        }
+        emitAuditEvent(user, user, null, AuditAction.REGISTRATION_SUCCESS,
+                "email=" + normalizedEmail + ",linkedExistingKeycloakAccount=true,requiresApproval=" + privileged,
+                null, null);
+
+        response.setRequiresApproval(privileged);
+        response.setMessage(privileged
+                ? "Account linked. It holds an elevated role, so an admin has to approve it first."
+                : "Account linked. You can use the app now.");
+        return response;
     }
 
     // ── PRIVATE HELPERS ───────────────────────────────────────────────────────

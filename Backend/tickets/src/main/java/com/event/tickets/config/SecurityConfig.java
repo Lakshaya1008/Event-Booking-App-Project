@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -37,6 +38,7 @@ public class SecurityConfig {
     @Value("${cors.allow-credentials:true}")
     private boolean allowCredentials;
 
+    /** Keycloak client whose roles count (resource_access.<clientId>.roles); defaults to the app's own client. */
     @Value("${keycloak.client-id:event-ticket-platform-app}")
     private String keycloakClientId;
 
@@ -49,7 +51,66 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/health
+                        .requestMatchers("/actuator/health", "/actuator/health/**",
+                                "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**").hasRole("ADMIN")
+                        .requestMatchers("/actuator/**").denyAll()
+                        .requestMatchers("/api/v1/auth/register").permitAll()
+                        // Published events are public: anyone may browse them before logging in.
+                        // Only PUBLISHED events are returned and the responses hold no private data.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/published-events", "/api/v1/published-events/**").permitAll()
+                        .requestMatchers(
+                                "/swagger-ui.html", "/swagger-ui/**",
+                                "/api-docs", "/api-docs/**",
+                                "/v3/api-docs", "/v3/api-docs/**"
+                        ).permitAll()
+                        .anyRequest().authenticated()
+                )
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                        .authenticationEntryPoint(customSecurityErrorHandler)
+                        .accessDeniedHandler(customSecurityErrorHandler)
+                )
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(customSecurityErrorHandler)
+                        .accessDeniedHandler(customSecurityErrorHandler)
+                );
+
+        return http.build();
+    }
+
+    @Bean
+    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(this::extractAuthorities);
+        return converter;
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList());
+        configuration.setAllowedMethods(Arrays.stream(allowedMethods.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList());
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(allowCredentials);
+        configuration.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
+    }
+
+    /**
+     * Reads roles from realm_access.roles and resource_access.<clientId>.roles.
+     * Adds ROLE_ prefix for Spring Security @PreAuthorize compatibility.
+     */
     private Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
         Collection<GrantedAuthority> authorities = new ArrayList<>();
 
@@ -61,6 +122,7 @@ public class SecurityConfig {
             }
         }
 
+        // Client-level roles
         Map<String, Object> resourceAccess = jwt.getClaim("resource_access");
         if (resourceAccess != null &&
                 resourceAccess.get(keycloakClientId) instanceof Map<?, ?> clientAccess) {

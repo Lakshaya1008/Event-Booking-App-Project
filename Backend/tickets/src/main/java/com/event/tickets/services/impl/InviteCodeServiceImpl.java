@@ -4,6 +4,7 @@ import com.event.tickets.domain.dtos.InviteCodeResponseDto;
 import com.event.tickets.domain.dtos.RedeemInviteCodeResponseDto;
 import com.event.tickets.domain.entities.AuditAction;
 import com.event.tickets.domain.entities.AuditLog;
+import com.event.tickets.domain.entities.ApprovalStatus;
 import com.event.tickets.domain.entities.Event;
 import com.event.tickets.domain.entities.InviteCode;
 import com.event.tickets.domain.entities.InviteCodeStatus;
@@ -155,6 +156,29 @@ public class InviteCodeServiceImpl implements InviteCodeService {
 
             validateCodeForRedemption(inviteCode);
 
+            // Redeeming works for already-approved users and bypasses the approval gate, so a
+            // privileged role must not become active without admin review. Admins are exempt.
+            boolean needsApproval = false;
+            if (!"ATTENDEE".equals(inviteCode.getRoleName())
+                    && user.getApprovalStatus() == ApprovalStatus.APPROVED) {
+                List<String> rolesBefore = keycloakAdminService.getUserRoles(userId);
+                // No new review is needed when the user already holds this role or a higher one
+                // (ADMIN, ORGANIZER); otherwise an approved STAFF member accepting a second STAFF
+                // invite would be locked out of everything they already do.
+                boolean alreadyCovered = rolesBefore != null
+                        && (rolesBefore.contains("ADMIN")
+                        || rolesBefore.contains("ORGANIZER")
+                        || rolesBefore.contains(inviteCode.getRoleName()));
+                if (!alreadyCovered) {
+                    user.setApprovalStatus(ApprovalStatus.PENDING);
+                    user.setApprovedAt(null);
+                    userRepository.save(user);
+                    needsApproval = true;
+                    log.info("User '{}' set to PENDING approval after redeeming a {} code",
+                            userId, inviteCode.getRoleName());
+                }
+            }
+
             // Assign role in Keycloak
             try {
                 keycloakAdminService.assignRoleToUser(userId, inviteCode.getRoleName());
@@ -190,10 +214,8 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             String eventName = null;
             if ("STAFF".equals(inviteCode.getRoleName()) && inviteCode.getEvent() != null) {
                 Event staffEvent = inviteCode.getEvent();
-                boolean alreadyStaff = staffEvent.getStaff().stream()
-                        .anyMatch(s -> s.getId().equals(user.getId()));
-                if (!alreadyStaff) {
-                    staffEvent.getStaff().add(user);
+                if (!staffEvent.hasStaff(user.getId())) {
+                    staffEvent.addStaff(user); // updates the owning side (User.staffingEvents) too
                 } else {
                     log.warn("User '{}' is already staff of event '{}' — skipping duplicate add",
                             user.getName(), staffEvent.getName());
@@ -213,7 +235,9 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             emitInviteRedeemedAudit(user, inviteCode);
 
             return new RedeemInviteCodeResponseDto(
-                    "Invite code redeemed successfully",
+                    needsApproval
+                            ? "Invite code redeemed. Your new role becomes active once an admin approves it."
+                            : "Invite code redeemed successfully",
                     inviteCode.getRoleName(),
                     eventName,
                     currentRoles);
