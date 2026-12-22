@@ -42,6 +42,7 @@ class AuditLogServiceTest {
 
     @AfterEach
     void tearDown() {
+        TransactionSynchronizationManager.setCurrentTransactionReadOnly(false);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -57,6 +58,19 @@ class AuditLogServiceTest {
         AuditLog entry = log();
         service.saveAuditLog(entry);
         verify(repository).save(entry);
+    }
+
+    @Test
+    @DisplayName("inside a read-only transaction: written at once on its own, because nothing is saved there")
+    void readOnlyTransaction() {
+        startTransaction();
+        TransactionSynchronizationManager.setCurrentTransactionReadOnly(true);
+        AuditLog entry = log();
+
+        service.saveAuditLog(entry);
+
+        verify(repository).save(entry);
+        assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
     }
 
     private void startTransaction() {

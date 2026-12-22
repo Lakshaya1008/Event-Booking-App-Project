@@ -35,7 +35,8 @@ import lombok.extern.slf4j.Slf4j;
  * writer. That one write is best effort (a crash or a full queue loses it, with an ERROR log);
  * successful actions never depend on it.
  *
- * Outside a transaction the row is written immediately in its own transaction.
+ * Outside a transaction the row is written immediately in its own transaction. So is a row saved
+ * from a read-only transaction, because nothing is written in one and the row would be lost.
  */
 @Service
 @Slf4j
@@ -60,11 +61,12 @@ public class AuditLogService {
 
     /**
      * Records an audit log. Inside a transaction the row is saved with it (see class comment) and,
-     * if that transaction rolls back, written again afterwards. Outside one it is written at once
-     * and a failure is only logged.
+     * if that transaction rolls back, written again afterwards. Outside one, or inside a read-only
+     * one, it is written at once in its own transaction and a failure is only logged.
      */
     public void saveAuditLog(AuditLog auditLog) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()
+                && !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
             auditLogRepository.save(auditLog);
             if (TransactionSynchronizationManager.isSynchronizationActive()) {
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

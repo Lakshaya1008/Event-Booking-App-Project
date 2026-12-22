@@ -24,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 import com.event.tickets.domain.entities.ApprovalStatus;
 import com.event.tickets.domain.entities.Event;
 import com.event.tickets.domain.entities.EventStatusEnum;
+import com.event.tickets.domain.entities.AuditAction;
+import com.event.tickets.domain.entities.AuditLog;
 import com.event.tickets.domain.entities.QrCode;
 import com.event.tickets.domain.entities.Ticket;
 import com.event.tickets.domain.entities.TicketStatusEnum;
@@ -32,6 +34,7 @@ import com.event.tickets.domain.entities.User;
 import com.event.tickets.mappers.EventMapper;
 import com.event.tickets.mappers.TicketMapper;
 import com.event.tickets.repositories.EventRepository;
+import com.event.tickets.repositories.AuditLogRepository;
 import com.event.tickets.repositories.QrCodeRepository;
 import com.event.tickets.repositories.TicketRepository;
 import com.event.tickets.repositories.TicketTypeRepository;
@@ -45,6 +48,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Pageable;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
@@ -79,6 +83,7 @@ class Phase1RegressionTest {
     @Autowired private TicketTypeRepository ticketTypeRepository;
     @Autowired private TicketRepository ticketRepository;
     @Autowired private QrCodeRepository qrCodeRepository;
+    @Autowired private AuditLogRepository auditLogRepository;
 
     @Autowired private TicketService ticketService;
     @Autowired private TicketMapper ticketMapper;
@@ -177,6 +182,37 @@ class Phase1RegressionTest {
         assertThat(png).isNotEmpty();
         byte[] stored = qrCodeService.getQrCodeImageForUserAndTicket(buyerId, ticketId);
         assertThat(stored).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("Viewing a QR code leaves an audit row, although the QR service is read-only")
+    void qrViewIsAudited() {
+        qrCodeService.generateQrCodePngForViewing(buyerId, ticketId);
+
+        boolean recorded = auditLogRepository.findByActorId(buyerId, Pageable.unpaged()).stream()
+                .anyMatch(a -> a.getAction() == AuditAction.QR_CODE_VIEWED
+                        && ticketId.equals(a.getResourceId()));
+        assertThat(recorded).isTrue();
+    }
+
+    @Test
+    @DisplayName("An audit row with an oversized address or user agent is saved, cut to the column size")
+    void oversizedAuditValuesAreCut() {
+        User actor = userRepository.findById(buyerId).orElseThrow();
+        AuditLog saved = auditLogRepository.saveAndFlush(AuditLog.builder()
+                .action(AuditAction.TICKET_PURCHASED)
+                .actor(actor)
+                .ipAddress("1".repeat(300))
+                .userAgent("u".repeat(600))
+                .details("d".repeat(2000))
+                .resourceType("r".repeat(100))
+                .build());
+
+        AuditLog stored = auditLogRepository.findById(saved.getId()).orElseThrow();
+        assertThat(stored.getIpAddress()).hasSize(45);
+        assertThat(stored.getUserAgent()).hasSize(255);
+        assertThat(stored.getDetails()).hasSize(1000);
+        assertThat(stored.getResourceType()).hasSize(50);
     }
 
     @Test
