@@ -477,62 +477,6 @@ export const createTicketType = async (
   return responseBody as TicketTypeResponseDto;
 };
 
-export const listTicketTypes = async (
-  accessToken: string,
-  eventId: string,
-): Promise<TicketTypeResponseDto[]> => {
-  const response = await fetch(`/api/v1/events/${eventId}/ticket-types`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to fetch ticket types");
-    }
-  }
-
-  return responseBody as TicketTypeResponseDto[];
-};
-
-export const getTicketType = async (
-  accessToken: string,
-  eventId: string,
-  ticketTypeId: string,
-): Promise<TicketTypeResponseDto> => {
-  const response = await fetch(
-    `/api/v1/events/${eventId}/ticket-types/${ticketTypeId}`,
-    {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-    },
-  );
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to fetch ticket type");
-    }
-  }
-
-  return responseBody as TicketTypeResponseDto;
-};
-
 export const updateTicketType = async (
   accessToken: string,
   eventId: string,
