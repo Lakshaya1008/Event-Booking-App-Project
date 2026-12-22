@@ -308,7 +308,9 @@ public class EventServiceImpl implements EventService {
         }
 
         eventRepository.findById(id).ifPresent(event -> {
-            emitEventAudit(AuditAction.EVENT_DELETED, organizerId, event,
+            // Not linked to the event: it is about to be deleted, and a row pointing at it would
+            // fail the commit. The id and name stay in the row.
+            emitEventAudit(AuditAction.EVENT_DELETED, organizerId, event.getId(), null,
                     "eventName=" + event.getName());
             eventRepository.delete(event);
         });
@@ -522,19 +524,25 @@ public class EventServiceImpl implements EventService {
     }
 
     private void emitEventAudit(AuditAction action, UUID organizerId, Event event, String details) {
+        emitEventAudit(action, organizerId, event.getId(), event, details);
+    }
+
+    /** {@code linkedEvent} is null for a deleted event: the row keeps its id but no reference to it. */
+    private void emitEventAudit(AuditAction action, UUID organizerId, UUID eventId, Event linkedEvent,
+                                String details) {
         try {
             User actor = userRepository.findById(organizerId)
                     .orElseGet(systemUserProvider::getSystemUser);
             AuditLog auditLog = AuditLog.builder()
-                    .action(action).actor(actor).event(event)
-                    .resourceType("EVENT").resourceId(event.getId())
+                    .action(action).actor(actor).event(linkedEvent)
+                    .resourceType("EVENT").resourceId(eventId)
                     .details(details)
                     .ipAddress(extractClientIp(getCurrentRequest()))
                     .userAgent(extractUserAgent(getCurrentRequest()))
                     .build();
             auditLogService.saveAuditLog(auditLog);
         } catch (Exception e) {
-            log.error("Failed to emit {} audit for event {}: {}", action, event.getId(), e.getMessage());
+            log.error("Failed to emit {} audit for event {}: {}", action, eventId, e.getMessage());
         }
     }
 }
