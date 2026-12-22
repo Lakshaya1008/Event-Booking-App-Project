@@ -21,7 +21,9 @@ import com.google.zxing.WriterException;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
+import com.itextpdf.io.font.constants.StandardFonts;
 import com.itextpdf.io.image.ImageDataFactory;
+import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.layout.Document;
@@ -194,7 +196,8 @@ public class QrCodeServiceImpl implements QrCodeService {
             PdfWriter writer = new PdfWriter(baos);
             PdfDocument pdfDocument = new PdfDocument(writer);
             Document document = new Document(pdfDocument);
-            document.add(new Paragraph("Event Ticket QR Code").setFontSize(20).setBold());
+            document.add(new Paragraph("Event Ticket QR Code").setFontSize(20)
+                    .setFont(PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD)));
             document.add(new Paragraph("Event: " + ticket.getTicketType().getEvent().getName()));
             document.add(new Paragraph("Ticket Type: " + ticket.getTicketType().getName()));
             document.add(new Paragraph("Ticket Holder: " + ticket.getPurchaser().getName()));

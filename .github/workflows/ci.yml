@@ -21,9 +21,9 @@ jobs:
       run:
         working-directory: Backend/tickets
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -66,7 +66,7 @@ jobs:
 
       - name: Upload test and coverage reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-reports
           path: |
@@ -82,11 +82,11 @@ jobs:
       run:
         working-directory: Frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "26"
           cache: npm
           cache-dependency-path: Frontend/package-lock.json
 
@@ -105,7 +105,7 @@ jobs:
     name: Docker Compose config and images
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate with placeholder values
         run: |
           printf 'DB_PASSWORD=ci\nKEYCLOAK_ADMIN_PASSWORD=ci\nDEMO_PASSWORD=ci\nBACKEND_CLIENT_SECRET=ci\n' > .env
