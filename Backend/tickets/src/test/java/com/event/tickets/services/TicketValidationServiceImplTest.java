@@ -155,6 +155,27 @@ class TicketValidationServiceImplTest {
         }
 
         @Test
+        @DisplayName("ticket removed after the QR code was found — failed validation is audited")
+        void ticketVanishesAfterQrLookup_isAudited() {
+            QrCode qrCode = QrCode.builder().id(qrCodeId).status(QrCodeStatusEnum.ACTIVE)
+                    .ticket(purchasedTicket).build();
+            when(userRepository.findById(validatorId)).thenReturn(Optional.of(validator));
+            when(qrCodeRepository.findByIdAndStatus(qrCodeId, QrCodeStatusEnum.ACTIVE))
+                    .thenReturn(Optional.of(qrCode));
+            when(ticketRepository.findByIdForUpdate(ticketId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.validateTicketByQrCode(validatorId, qrCodeId))
+                    .isInstanceOf(TicketNotFoundException.class);
+
+            ArgumentCaptor<com.event.tickets.domain.entities.AuditLog> audit =
+                    ArgumentCaptor.forClass(com.event.tickets.domain.entities.AuditLog.class);
+            verify(auditLogService).saveAuditLog(audit.capture());
+            assertThat(audit.getValue().getAction())
+                    .isEqualTo(com.event.tickets.domain.entities.AuditAction.FAILED_TICKET_VALIDATION);
+            assertThat(audit.getValue().getDetails()).contains("TICKET_NOT_FOUND");
+        }
+
+        @Test
         @DisplayName("non-staff/organizer — throws AccessDeniedException")
         void nonStaff_throwsAccessDenied() {
             when(userRepository.findById(validatorId)).thenReturn(Optional.of(validator));
