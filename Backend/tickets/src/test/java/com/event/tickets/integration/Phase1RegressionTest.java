@@ -24,7 +24,6 @@ import java.util.concurrent.TimeUnit;
 import com.event.tickets.domain.entities.ApprovalStatus;
 import com.event.tickets.domain.entities.Event;
 import com.event.tickets.domain.entities.EventStatusEnum;
-import com.event.tickets.domain.entities.QrCode;
 import com.event.tickets.domain.entities.Ticket;
 import com.event.tickets.domain.entities.TicketStatusEnum;
 import com.event.tickets.domain.entities.TicketType;

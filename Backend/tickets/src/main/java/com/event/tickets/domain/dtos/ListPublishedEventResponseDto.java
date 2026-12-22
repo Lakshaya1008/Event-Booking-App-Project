@@ -1,6 +1,5 @@
 package com.event.tickets.domain.dtos;
 
-import com.event.tickets.domain.entities.EventStatusEnum;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.AllArgsConstructor;

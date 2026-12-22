@@ -4,7 +4,6 @@ export const API = "http://localhost:8081";
 export const KEYCLOAK = "http://localhost:9090";
 export const REALM = "event-ticket-platform";
 export const CLIENT_ID = "event-ticket-platform-app";
-export const WEB = "http://localhost:3000";
 export const REPO_ROOT = path.resolve(__dirname, "..", "..");
 
 function required(name: string): string {

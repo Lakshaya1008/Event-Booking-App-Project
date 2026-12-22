@@ -1,6 +1,5 @@
 package com.event.tickets.domain.dtos;
 
-import com.event.tickets.domain.entities.EventStatusEnum;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { REPO_ROOT } from "./env";
 
 /** Runs SQL in the real PostgreSQL container of the compose stack; returns rows as arrays of text. */
-export function sql(query: string): string[][] {
+function sql(query: string): string[][] {
   const out = execFileSync(
     "docker",
     ["compose", "exec", "-T", "db", "psql", "-U", "postgres", "-d", "Event_Booking_App_db",

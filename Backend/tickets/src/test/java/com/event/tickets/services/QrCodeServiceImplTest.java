@@ -2,7 +2,6 @@ package com.event.tickets.services;
 
 import com.event.tickets.domain.entities.*;
 import com.event.tickets.exceptions.QrCodeNotFoundException;
-import com.event.tickets.exceptions.TicketNotFoundException;
 import com.event.tickets.repositories.QrCodeRepository;
 import com.event.tickets.repositories.TicketRepository;
 import com.event.tickets.repositories.UserRepository;
