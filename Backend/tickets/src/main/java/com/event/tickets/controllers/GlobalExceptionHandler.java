@@ -38,6 +38,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 @Slf4j
@@ -437,9 +438,11 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(errorDto, HttpStatus.NOT_FOUND);
     }
 
-    @ExceptionHandler(NoHandlerFoundException.class)
+    // Spring 6.1+ reports an unknown URL as NoResourceFoundException (no handler and no static resource);
+    // without it here the request fell through to the catch-all handler and answered 500.
+    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
     public ResponseEntity<ErrorDto> handleNoHandlerFoundException(
-            NoHandlerFoundException ex, HttpServletRequest request) {
+            Exception ex, HttpServletRequest request) {
         ErrorDto errorDto = new ErrorDto();
         errorDto.setError("ENDPOINT_NOT_FOUND");
         errorDto.setMessage("The requested API endpoint does not exist: " + request.getMethod() + " " + request.getRequestURI());
