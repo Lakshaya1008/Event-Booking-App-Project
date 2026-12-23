@@ -1,5 +1,6 @@
 package com.event.tickets.controllers;
 
+import com.event.tickets.config.SortableBy;
 import com.event.tickets.domain.dtos.GetPublishedEventDetailsResponseDto;
 import com.event.tickets.domain.dtos.ListPublishedEventResponseDto;
 import com.event.tickets.domain.entities.Event;
@@ -30,7 +31,7 @@ public class PublishedEventController {
     @GetMapping
     public ResponseEntity<Page<ListPublishedEventResponseDto>> listPublishedEvents(
             @RequestParam(required = false) String q,
-            Pageable pageable) {
+            @SortableBy({"name", "venue", "start", "end", "salesStart", "salesEnd"}) Pageable pageable) {
 
         Page<Event> events;
         if (null != q && !q.trim().isEmpty()) {

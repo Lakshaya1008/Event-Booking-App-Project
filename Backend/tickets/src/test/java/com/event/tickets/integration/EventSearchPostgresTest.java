@@ -1,11 +1,13 @@
 package com.event.tickets.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.event.tickets.domain.entities.ApprovalStatus;
 import com.event.tickets.domain.entities.Event;
 import com.event.tickets.domain.entities.EventStatusEnum;
 import com.event.tickets.domain.entities.User;
+import com.event.tickets.exceptions.InvalidInputException;
 import com.event.tickets.repositories.EventRepository;
 import com.event.tickets.repositories.UserRepository;
 import com.event.tickets.services.EmailService;
@@ -17,6 +19,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -84,9 +88,16 @@ class EventSearchPostgresTest extends PostgresIntegrationTest {
     }
 
     @Test
-    @DisplayName("an unknown sort name falls back to the start date")
-    void unknownSortFallsBackToStart() {
-        assertThat(search(Sort.by("nonsense"))).containsExactly("C early", "B late", "A latest");
+    @DisplayName("refuses a field that is not in the list, instead of quietly sorting by date")
+    void unknownSortIsRefused() {
+        assertThatThrownBy(() -> search(Sort.by("nonsense"))).isInstanceOf(InvalidInputException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"id", "createdAt", "name", "venue", "start", "end", "salesStart", "salesEnd"})
+    @DisplayName("every field the events list allows also works in the search")
+    void everyAllowedFieldWorks(String field) {
+        assertThat(search(Sort.by(field))).hasSize(3);
     }
 
     @Test

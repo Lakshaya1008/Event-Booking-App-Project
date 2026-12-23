@@ -23,22 +23,30 @@ import jakarta.validation.ConstraintViolationException;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DatabindException;
 
 @RestControllerAdvice
 @Slf4j
@@ -131,6 +139,48 @@ public class GlobalExceptionHandler {
         errorDto.setTimestamp(LocalDateTime.now().toString());
         errorDto.setPath(request.getRequestURI());
         return new ResponseEntity<>(errorDto, HttpStatus.BAD_REQUEST);
+    }
+
+    /** A value in the URL has the wrong format, such as an id that is not a UUID. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorDto> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        String message = ex.getParameter().hasParameterAnnotation(PathVariable.class)
+                ? "This link isn't valid."
+                : "The value for '" + ex.getName() + "' isn't valid.";
+        return unreadableRequest(HttpStatus.BAD_REQUEST, message, request);
+    }
+
+    /** The body is missing, is not JSON, or a field has the wrong format, such as a date or an id. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorDto> handleUnreadableBody(
+            HttpMessageNotReadableException ex, HttpServletRequest request) {
+        String field = ex.getCause() instanceof DatabindException cause
+                ? cause.getPath().stream().map(JacksonException.Reference::getPropertyName)
+                        .filter(Objects::nonNull).collect(Collectors.joining("."))
+                : "";
+        String message = field.isEmpty()
+                ? "The request couldn't be read. Check it and try again."
+                : "The value for '" + field + "' isn't valid.";
+        return unreadableRequest(HttpStatus.BAD_REQUEST, message, request);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorDto> handleUnsupportedMediaType(
+            HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return unreadableRequest(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Send the request as JSON.", request);
+    }
+
+    private static ResponseEntity<ErrorDto> unreadableRequest(
+            HttpStatus status, String message, HttpServletRequest request) {
+        ErrorDto errorDto = new ErrorDto();
+        errorDto.setError("INVALID_REQUEST");
+        errorDto.setMessage(message);
+        errorDto.setStatusCode(status.value());
+        errorDto.setStatusDescription(status.getReasonPhrase().toUpperCase(Locale.ROOT));
+        errorDto.setTimestamp(LocalDateTime.now().toString());
+        errorDto.setPath(request.getRequestURI());
+        return new ResponseEntity<>(errorDto, status);
     }
 
     // ============= 400 BAD REQUEST — BUSINESS LOGIC (individual handlers for clarity) =============

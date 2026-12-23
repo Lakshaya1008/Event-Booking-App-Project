@@ -10,6 +10,7 @@ import com.event.tickets.domain.entities.EventStatusEnum;
 import com.event.tickets.domain.entities.TicketStatusEnum;
 import com.event.tickets.domain.entities.TicketType;
 import com.event.tickets.domain.entities.User;
+import com.event.tickets.exceptions.InvalidInputException;
 import com.event.tickets.exceptions.EventNotFoundException;
 import com.event.tickets.exceptions.EventUpdateException;
 import com.event.tickets.exceptions.InvalidBusinessStateException;
@@ -57,6 +58,8 @@ import static com.event.tickets.util.RequestUtil.getCurrentRequest;
 public class EventServiceImpl implements EventService {
 
     private static final Map<String, String> SEARCH_SORT_COLUMNS = Map.of(
+            "id", "id",
+            "createdAt", "created_at",
             "name", "name",
             "venue", "venue",
             "start", "event_start",
@@ -340,11 +343,16 @@ public class EventServiceImpl implements EventService {
         return eventRepository.searchEvents(query, withColumnSort(pageable));
     }
 
-    /** The search is native SQL, so sort names must be column names. Unknown names sort by start date. */
+    /** The search is native SQL, so sort names must be column names. */
     private static Pageable withColumnSort(Pageable pageable) {
         List<Sort.Order> orders = pageable.getSort().stream()
-                .map(order -> order.withProperty(
-                        SEARCH_SORT_COLUMNS.getOrDefault(order.getProperty(), "event_start")))
+                .map(order -> {
+                    String column = SEARCH_SORT_COLUMNS.get(order.getProperty());
+                    if (column == null) {
+                        throw new InvalidInputException("You can't sort by this field.");
+                    }
+                    return order.withProperty(column);
+                })
                 .toList();
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
     }
