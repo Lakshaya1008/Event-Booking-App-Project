@@ -1,5 +1,6 @@
 package com.event.tickets.services.impl;
 
+import com.event.tickets.util.Stages;
 import com.event.tickets.domain.dtos.InviteCodeResponseDto;
 import com.event.tickets.domain.dtos.RedeemInviteCodeResponseDto;
 import com.event.tickets.domain.entities.AuditAction;
@@ -162,6 +163,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             }
 
             validateCodeForRedemption(inviteCode);
+            Stages.mark("CODE_CHECKED inviteId=" + inviteCode.getId());
 
             List<String> rolesBefore;
             try {
@@ -223,6 +225,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             inviteCode.setRedeemedAt(LocalDateTime.now());
             inviteCodeRepository.save(inviteCode);
 
+            Stages.mark("ACCESS_SAVED");
             emitInviteRedeemedAudit(user, inviteCode);
             if (ADMIN.equals(inviteCode.getRoleName())) {
                 emitAdminRoleGrantedAudit(user, inviteCode);
