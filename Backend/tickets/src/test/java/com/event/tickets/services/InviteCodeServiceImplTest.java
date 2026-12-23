@@ -59,6 +59,7 @@ class InviteCodeServiceImplTest {
     @Mock private KeycloakAdminService keycloakAdminService;
     @Mock private AuditLogService auditLogService;
     @Mock private SystemUserProvider systemUserProvider;
+    @Mock private org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     @InjectMocks
     private InviteCodeServiceImpl service;
@@ -409,8 +410,8 @@ class InviteCodeServiceImplTest {
         }
 
         @Test
-        @DisplayName("Keycloak failure → code stays PENDING, exception thrown")
-        void keycloakFailure_codeStaysPending() {
+        @DisplayName("Keycloak failure → exception thrown (InviteRedemptionPostgresTest checks the code stays unused)")
+        void keycloakFailure_throws() {
             InviteCode code = buildPendingCode("ORGANIZER", null);
             when(userRepository.findById(userId)).thenReturn(Optional.of(redeemer));
             when(inviteCodeRepository.findByCodeForUpdate(anyString())).thenReturn(Optional.of(code)); // BUG-T2 FIX
@@ -418,7 +419,6 @@ class InviteCodeServiceImplTest {
             assertThatThrownBy(() -> service.redeemInviteCode(userId, "ABCD-EFGH-IJKL-MNOP"))
                     .isInstanceOf(InvalidBusinessStateException.class)
                     .hasMessageContaining("Failed to assign role");
-            assertThat(code.getStatus()).isEqualTo(InviteCodeStatus.PENDING);
         }
 
         @Test

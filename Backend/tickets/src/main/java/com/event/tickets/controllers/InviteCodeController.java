@@ -56,7 +56,7 @@ public class InviteCodeController {
         InviteCodeResponseDto response = inviteCodeService.generateInviteCode(
                 creatorId, roleName, eventId, request.getExpirationHours());
 
-        log.info("Generated invite code '{}' for role '{}'", response.getCode(), roleName);
+        log.info("Generated invite '{}' for role '{}'", response.getId(), roleName);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -67,7 +67,7 @@ public class InviteCodeController {
             @Valid @RequestBody RedeemInviteCodeRequestDto request
     ) {
         UUID userId = parseUserId(jwt);
-        log.info("User '{}' redeeming invite code '{}'", userId, request.getCode());
+        log.info("User '{}' redeeming an invite", userId);
         RedeemInviteCodeResponseDto response = inviteCodeService.redeemInviteCode(userId, request.getCode());
         log.info("User '{}' redeemed invite code, assigned role '{}'", userId, response.getRoleAssigned());
         return ResponseEntity.ok(response);
