@@ -1,5 +1,6 @@
 package com.event.tickets.services.impl;
 
+import com.event.tickets.exceptions.TicketAlreadyUsedException;
 import com.event.tickets.util.Stages;
 import com.event.tickets.domain.entities.Event;
 import com.event.tickets.domain.entities.AuditAction;
@@ -120,14 +121,12 @@ public class TicketValidationServiceImpl implements TicketValidationService {
      */
     private TicketValidation validateTicket(Ticket ticket, TicketValidationMethod method, User validator) {
         if (TicketStatusEnum.CANCELLED.equals(ticket.getStatus())) {
-            throw new InvalidBusinessStateException(
-                    "Ticket " + ticket.getId() + " has been cancelled and cannot be validated.");
+            throw new InvalidBusinessStateException("This ticket was cancelled.");
         }
 
         // Fast path — VALIDATED status written after first scan, so second scan never reaches the DB check
         if (TicketStatusEnum.VALIDATED.equals(ticket.getStatus())) {
-            throw new InvalidBusinessStateException(
-                    "Ticket " + ticket.getId() + " has already been validated and cannot be validated again.");
+            throw new TicketAlreadyUsedException();
         }
 
         if (!TicketStatusEnum.PURCHASED.equals(ticket.getStatus())) {

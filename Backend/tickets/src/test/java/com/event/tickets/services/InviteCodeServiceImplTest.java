@@ -418,7 +418,7 @@ class InviteCodeServiceImplTest {
             doThrow(new RuntimeException("Keycloak down")).when(keycloakAdminService).assignRoleToUser(any(), any());
             assertThatThrownBy(() -> service.redeemInviteCode(userId, "ABCD-EFGH-IJKL-MNOP"))
                     .isInstanceOf(InvalidBusinessStateException.class)
-                    .hasMessageContaining("Failed to assign role");
+                    .hasMessageContaining("invite is still unused");
         }
 
         @Test

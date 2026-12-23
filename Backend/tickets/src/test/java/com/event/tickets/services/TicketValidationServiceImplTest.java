@@ -278,7 +278,7 @@ class TicketValidationServiceImplTest {
 
             assertThatThrownBy(() -> service.validateTicketManually(validatorId, ticketId))
                     .isInstanceOf(InvalidBusinessStateException.class)
-                    .hasMessageContaining("already been validated");
+                    .hasMessageContaining("already been used");
 
             // ticketRepository.save never called — the guard fires before any DB writes
             verify(ticketRepository, never()).save(any());

@@ -63,10 +63,7 @@ public class EventStaffServiceImpl implements EventStaffService {
         // Wrapped to produce a clear error if Keycloak is unreachable.
         try {
             if (!keycloakAdminService.userHasRole(userId, "STAFF")) {
-                throw new InvalidBusinessStateException(String.format(
-                        "User '%s' (%s) does not have STAFF role in Keycloak. " +
-                                "STAFF role must be assigned by an ADMIN before event assignment.",
-                        user.getName(), userId));
+                throw new InvalidBusinessStateException("This person doesn't have the staff role yet. An admin needs to give it to them first.");
             }
         } catch (InvalidBusinessStateException e) {
             throw e; // re-throw business exceptions unchanged
@@ -78,9 +75,7 @@ public class EventStaffServiceImpl implements EventStaffService {
         }
 
         if (event.hasStaff(userId)) {
-            throw new InvalidBusinessStateException(String.format(
-                    "User '%s' is already assigned as staff to event '%s'",
-                    user.getName(), event.getName()));
+            throw new InvalidBusinessStateException("This person is already staff for this event.");
         }
 
         // Updates User.staffingEvents too; that side owns the join table.
@@ -122,9 +117,7 @@ public class EventStaffServiceImpl implements EventStaffService {
 
         if (!removed) {
             // L-21 FIX (preserved): throw instead of silently logging
-            throw new InvalidBusinessStateException(String.format(
-                    "User '%s' is not assigned as staff to event '%s'.",
-                    user.getName(), event.getName()));
+            throw new InvalidBusinessStateException("This person isn't staff for this event.");
         }
 
         eventRepository.save(event);

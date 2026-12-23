@@ -137,7 +137,7 @@ class EventStaffServiceImplTest {
 
             assertThatThrownBy(() -> service.assignStaffToEvent(organizerId, eventId, staffUserId))
                     .isInstanceOf(InvalidBusinessStateException.class)
-                    .hasMessageContaining("already assigned");
+                    .hasMessageContaining("already staff");
 
             verify(eventRepository, never()).save(any());
         }
@@ -149,7 +149,7 @@ class EventStaffServiceImplTest {
 
             assertThatThrownBy(() -> service.assignStaffToEvent(organizerId, eventId, staffUserId))
                     .isInstanceOf(InvalidBusinessStateException.class)
-                    .hasMessageContaining("STAFF role");
+                    .hasMessageContaining("staff role");
 
             verify(eventRepository, never()).save(any());
         }
@@ -230,7 +230,7 @@ class EventStaffServiceImplTest {
 
             assertThatThrownBy(() -> service.removeStaffFromEvent(organizerId, eventId, staffUserId))
                     .isInstanceOf(InvalidBusinessStateException.class)
-                    .hasMessageContaining("not assigned as staff");
+                    .hasMessageContaining("isn't staff");
 
             verify(eventRepository, never()).save(any());
         }

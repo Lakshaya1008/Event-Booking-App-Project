@@ -228,7 +228,10 @@ class UserAccessFilterTest {
             authenticate(userId.toString());
             when(userRepository.findById(userId)).thenReturn(Optional.empty());
 
-            assertBlocked(run("GET", "/api/v1/events"), 401);
+            MockHttpServletResponse response = run("GET", "/api/v1/events");
+
+            assertBlocked(response, 401);
+            assertThat(response.getContentAsString()).contains("ACCOUNT_NOT_SET_UP").doesNotContain("Please sign in");
             verify(keycloak, never()).userExists(any());
         }
 

@@ -21,7 +21,8 @@ test("public events list: a caller cannot escape the limit by changing X-Forward
 
   const again = await request.get(`${API}/api/v1/published-events`, { headers: { "X-Forwarded-For": "203.0.113.250" } });
   expect(again.status()).toBe(429);
-  expect(await again.text()).toContain("Rate limit exceeded");
+  expect((await again.json()).code).toBe("RATE_LIMITED");
+  expect(Number(again.headers()["retry-after"])).toBeGreaterThan(0);
 });
 
 test("the limit is per caller: a logged-in user is not affected by the exhausted anonymous allowance", async ({ request }) => {

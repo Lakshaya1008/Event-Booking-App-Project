@@ -1,15 +1,17 @@
+/** The one shape of every API error. `message` is ready to show; `code` is for behaviour. */
 export interface ErrorResponse {
-  error: string;
+  code: string;
+  message: string;
+  requestId?: string;
+  fieldErrors?: { field: string; message: string }[];
 }
 
-export type BackendError = ErrorResponse | DetailedErrorResponse;
-
-export const isErrorResponse = (obj: unknown): obj is BackendError => {
+export const isErrorResponse = (obj: unknown): obj is ErrorResponse => {
   return (
     obj !== null &&
     typeof obj === "object" &&
-    "error" in obj &&
-    typeof (obj as Record<string, unknown>).error === "string"
+    typeof (obj as Record<string, unknown>).code === "string" &&
+    typeof (obj as Record<string, unknown>).message === "string"
   );
 };
 
@@ -281,14 +283,4 @@ export interface TicketTypeResponseDto {
   description: string;
   totalAvailable?: number;
   eventId: string;
-}
-
-// Enhanced error response with more details
-export interface DetailedErrorResponse {
-  error: string;
-  message?: string;
-  statusCode?: number;
-  statusDescription?: string;
-  possibleCauses?: string[];
-  solutions?: string[];
 }

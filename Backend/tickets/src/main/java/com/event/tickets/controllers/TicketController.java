@@ -1,5 +1,6 @@
 package com.event.tickets.controllers;
 
+import com.event.tickets.exceptions.TicketNotFoundException;
 import static com.event.tickets.util.JwtUtil.parseUserId;
 
 import com.event.tickets.domain.dtos.GetTicketResponseDto;
@@ -57,7 +58,7 @@ public class TicketController {
                 .getTicketForUser(parseUserId(jwt), ticketId)
                 .map(ticketMapper::toGetTicketResponseDto)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(TicketNotFoundException::new);
     }
 
     /**

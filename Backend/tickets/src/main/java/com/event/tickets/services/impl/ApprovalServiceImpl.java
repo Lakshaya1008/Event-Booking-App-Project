@@ -55,9 +55,7 @@ public class ApprovalServiceImpl implements ApprovalService {
                         String.format("User with ID '%s' not found", userId)));
 
         if (user.getApprovalStatus() != ApprovalStatus.PENDING) {
-            throw new InvalidApprovalStateException(String.format(
-                    "Cannot approve user '%s' with status '%s'. Only PENDING users can be approved.",
-                    userId, user.getApprovalStatus()));
+            throw new InvalidApprovalStateException("Only people waiting for approval can be approved.");
         }
 
         User admin = userRepository.findById(adminId)
@@ -102,9 +100,7 @@ public class ApprovalServiceImpl implements ApprovalService {
                         String.format("User with ID '%s' not found", userId)));
 
         if (user.getApprovalStatus() != ApprovalStatus.PENDING) {
-            throw new InvalidApprovalStateException(String.format(
-                    "Cannot reject user '%s' with status '%s'. Only PENDING users can be rejected.",
-                    userId, user.getApprovalStatus()));
+            throw new InvalidApprovalStateException("Only people waiting for approval can be rejected.");
         }
 
         User admin = userRepository.findById(adminId)

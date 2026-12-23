@@ -160,7 +160,7 @@ class DiscountServiceImplTest {
 
             assertThatThrownBy(() -> service.createDiscount(organizerId, eventId, ticketTypeId, buildRequest(true)))
                     .isInstanceOf(DiscountAlreadyExistsException.class)
-                    .hasMessageContaining("active discount already exists");
+                    .hasMessageContaining("already has an active discount");
         }
 
         @Test
@@ -259,8 +259,7 @@ class DiscountServiceImplTest {
             assertThatThrownBy(() ->
                     service.updateDiscount(organizerId, eventId, ticketTypeId, discountId, req))
                     .isInstanceOf(InvalidInputException.class)
-                    .hasMessageContaining("Cannot change discount type or value")
-                    .hasMessageContaining("active ticket");
+                    .hasMessageContaining("its type and value can't change");
         }
 
         @Test
@@ -276,7 +275,7 @@ class DiscountServiceImplTest {
             assertThatThrownBy(() ->
                     service.updateDiscount(organizerId, eventId, ticketTypeId, discountId, req))
                     .isInstanceOf(InvalidInputException.class)
-                    .hasMessageContaining("Cannot change discount type or value");
+                    .hasMessageContaining("its type and value can't change");
         }
 
         @Test
@@ -371,7 +370,7 @@ class DiscountServiceImplTest {
             assertThatThrownBy(() ->
                     service.updateDiscount(organizerId, eventId, ticketTypeId, discountId, req))
                     .isInstanceOf(DiscountAlreadyExistsException.class)
-                    .hasMessageContaining("Another active discount exists");
+                    .hasMessageContaining("already has an active discount");
         }
     }
 

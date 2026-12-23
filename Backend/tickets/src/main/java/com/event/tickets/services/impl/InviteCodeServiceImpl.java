@@ -243,8 +243,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
                 log.error("Failed to assign role in Keycloak", e);
                 emitFailedInviteRedemption(user, inviteCode, "ROLE_ASSIGNMENT_FAILED: " + e.getMessage());
                 throw new InvalidBusinessStateException(
-                        String.format("Failed to assign role '%s' in Keycloak: %s",
-                                inviteCode.getRoleName(), e.getMessage()), e);
+                        "We couldn't give you this role right now. Your invite is still unused, so try again later.", e);
             }
             if (ADMIN.equals(inviteCode.getRoleName())) {
                 log.warn("HIGH-SEVERITY: ADMIN role granted to user '{}' via invite '{}'",
