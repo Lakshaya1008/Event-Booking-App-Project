@@ -324,7 +324,7 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
 
     @Override
     public UUID createUser(String email, String password, String name) {
-        log.info("Creating new user in Keycloak: email={}, name={}", email, name);
+        log.info("Creating new user in Keycloak");
 
         try {
             RealmResource realmResource = keycloakAdminClient.realm(realm);
@@ -389,11 +389,11 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
             userResource.resetPassword(cred);
             // --- END FIX ---
 
-            log.info("Successfully created user in Keycloak: userId={}, email={}", keycloakUserId, email);
+            log.info("Successfully created user in Keycloak: userId={}", keycloakUserId);
             return keycloakUserId;
 
         } catch (Exception e) {
-            log.error("Failed to create user in Keycloak: email={}", email, e);
+            log.error("Failed to create user in Keycloak", e);
             throw new com.event.tickets.exceptions.KeycloakUserCreationException(
                     String.format("Failed to create user in Keycloak: %s", e.getMessage()),
                     e
@@ -536,7 +536,7 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
                     .searchByEmail(email, true);
             return !users.isEmpty();
         } catch (Exception e) {
-            log.error("Error checking if user exists by email: {}", email, e);
+            log.error("Error checking if a user exists by email", e);
             return false;
         }
     }
@@ -553,7 +553,7 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
             }
             return null;
         } catch (Exception e) {
-            log.error("Error getting user ID by email: {}", email, e);
+            log.error("Error getting a user ID by email", e);
             return null;
         }
     }

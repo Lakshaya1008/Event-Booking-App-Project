@@ -29,7 +29,7 @@ public class EventCancellationNotifier {
                 emailService.sendEventCancellationEmail(recipient.email(), recipient.name(), eventName);
                 sent++;
             } catch (Exception e) {
-                log.error("Failed to send cancellation email to {}: {}", recipient.email(), e.getMessage());
+                log.error("Failed to send a cancellation email for '{}': {}", eventName, e.getMessage());
             }
         }
         log.info("Cancellation emails for '{}': {} of {} sent", eventName, sent, recipients.size());

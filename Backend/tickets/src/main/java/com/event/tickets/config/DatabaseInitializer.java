@@ -118,7 +118,7 @@ public class DatabaseInitializer {
                     userRepository.save(u);
                     normalized++;
                 } catch (Exception e) {
-                    log.warn("Startup Keycloak normalization failed for user {}: {}", u.getEmail(), e.getMessage());
+                    log.warn("Startup Keycloak normalization failed for user {}: {}", u.getId(), e.getMessage());
                 }
             }
             log.info("Startup Keycloak normalization complete: {} users activated.", normalized);
