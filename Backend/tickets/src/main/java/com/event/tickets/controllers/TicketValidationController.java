@@ -1,5 +1,6 @@
 package com.event.tickets.controllers;
 
+import com.event.tickets.util.Stages;
 import static com.event.tickets.util.JwtUtil.parseUserId;
 
 import com.event.tickets.domain.dtos.TicketValidationRequestDto;
@@ -41,14 +42,11 @@ public class TicketValidationController {
     ) {
         UUID userId = parseUserId(jwt);
         TicketValidationMethod method = ticketValidationRequestDto.getMethod();
-        TicketValidation ticketValidation;
-        if (TicketValidationMethod.MANUAL.equals(method)) {
-            ticketValidation = ticketValidationService.validateTicketManually(
-                    userId, ticketValidationRequestDto.getId());
-        } else {
-            ticketValidation = ticketValidationService.validateTicketByQrCode(
-                    userId, ticketValidationRequestDto.getId());
-        }
+        // the id in the request is not logged: for a QR scan it is what the QR code holds
+        TicketValidation ticketValidation = Stages.run("SCAN_TICKET", "userId=" + userId + " method=" + method,
+                () -> TicketValidationMethod.MANUAL.equals(method)
+                        ? ticketValidationService.validateTicketManually(userId, ticketValidationRequestDto.getId())
+                        : ticketValidationService.validateTicketByQrCode(userId, ticketValidationRequestDto.getId()));
         return ResponseEntity.ok(ticketValidationMapper.toTicketValidationResponseDto(ticketValidation));
     }
 

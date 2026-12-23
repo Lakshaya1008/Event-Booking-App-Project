@@ -1,5 +1,6 @@
 package com.event.tickets.services;
 
+import com.event.tickets.util.RequestIds;
 import com.event.tickets.domain.entities.AuditAction;
 import com.event.tickets.domain.entities.AuditLog;
 import com.event.tickets.repositories.AuditLogRepository;
@@ -114,7 +115,7 @@ public class AuditLogService {
 
     private void submit(AuditLog auditLog) {
         try {
-            writer.execute(() -> write(auditLog));
+            writer.execute(RequestIds.carry(() -> write(auditLog)));
         } catch (RejectedExecutionException e) {
             log.error("Audit queue full, audit log dropped: action={}", auditLog.getAction());
         }

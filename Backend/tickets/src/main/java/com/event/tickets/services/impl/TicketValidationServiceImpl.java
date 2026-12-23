@@ -1,5 +1,6 @@
 package com.event.tickets.services.impl;
 
+import com.event.tickets.util.Stages;
 import com.event.tickets.domain.entities.Event;
 import com.event.tickets.domain.entities.AuditAction;
 import com.event.tickets.domain.entities.AuditLog;
@@ -68,7 +69,9 @@ public class TicketValidationServiceImpl implements TicketValidationService {
             Ticket ticket = ticketRepository.findByIdForUpdate(qrCode.getTicket().getId())
                     .orElseThrow(TicketNotFoundException::new);
             Event event = ticket.getTicketType().getEvent();
+            Stages.mark("TICKET_FOUND ticketId=" + ticket.getId());
             authorizationService.requireOrganizerOrStaffAccess(userId, event);
+            Stages.mark("ACCESS_CHECKED");
             TicketValidation result = validateTicket(ticket, TicketValidationMethod.QR_SCAN, validator);
             emitSuccessfulTicketValidation(validator, ticket, "QR_SCAN");
             return result;
@@ -93,7 +96,9 @@ public class TicketValidationServiceImpl implements TicketValidationService {
             Ticket ticket = ticketRepository.findByIdForUpdate(ticketId)
                     .orElseThrow(TicketNotFoundException::new);
             Event event = ticket.getTicketType().getEvent();
+            Stages.mark("TICKET_FOUND ticketId=" + ticket.getId());
             authorizationService.requireOrganizerOrStaffAccess(userId, event);
+            Stages.mark("ACCESS_CHECKED");
             TicketValidation result = validateTicket(ticket, TicketValidationMethod.MANUAL, validator);
             emitSuccessfulTicketValidation(validator, ticket, "MANUAL");
             return result;

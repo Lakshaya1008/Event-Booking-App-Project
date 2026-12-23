@@ -1,5 +1,6 @@
 package com.event.tickets.config;
 
+import com.event.tickets.util.RequestIds;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -99,6 +100,7 @@ public class SecurityConfig {
                 .filter(s -> !s.isEmpty())
                 .toList());
         configuration.setAllowedHeaders(List.of("*"));
+        configuration.addExposedHeader(RequestIds.HEADER);
         configuration.setAllowCredentials(allowCredentials);
         configuration.setMaxAge(3600L);
 

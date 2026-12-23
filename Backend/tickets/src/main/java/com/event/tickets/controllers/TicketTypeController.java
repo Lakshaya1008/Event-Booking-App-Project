@@ -1,5 +1,6 @@
 package com.event.tickets.controllers;
 
+import com.event.tickets.util.Stages;
 import static com.event.tickets.util.JwtUtil.parseUserId;
 
 import com.event.tickets.domain.dtos.CreateTicketTypeRequestDto;
@@ -47,12 +48,11 @@ public class TicketTypeController {
             @PathVariable UUID ticketTypeId,
             @Valid @RequestBody PurchaseTicketRequestDto request
     ) {
-        List<Ticket> createdTickets = ticketTypeService.purchaseTickets(
-                parseUserId(jwt),
-                eventId,          // now forwarded — was silently ignored before
-                ticketTypeId,
-                request.getQuantity()
-        );
+        UUID userId = parseUserId(jwt);
+        List<Ticket> createdTickets = Stages.run("BUY_TICKET",
+                "userId=" + userId + " eventId=" + eventId + " ticketTypeId=" + ticketTypeId
+                        + " quantity=" + request.getQuantity(),
+                () -> ticketTypeService.purchaseTickets(userId, eventId, ticketTypeId, request.getQuantity()));
         List<GetTicketResponseDto> response = createdTickets.stream()
                 .map(ticketMapper::toGetTicketResponseDto)
                 .toList();
