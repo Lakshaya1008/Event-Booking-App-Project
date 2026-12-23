@@ -1,0 +1,14 @@
+{
+  "name": "event-booking-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "End-to-end tests against the real docker compose stack (PostgreSQL, Keycloak, backend, frontend)",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.5",
+    "typescript": "5.9.3"
+  }
+}
