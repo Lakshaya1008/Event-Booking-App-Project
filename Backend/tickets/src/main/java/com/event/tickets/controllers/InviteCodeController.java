@@ -1,5 +1,6 @@
 package com.event.tickets.controllers;
 
+import com.event.tickets.util.Stages;
 import static com.event.tickets.util.JwtUtil.parseUserId;
 
 import com.event.tickets.domain.dtos.GenerateInviteCodeRequestDto;
@@ -51,10 +52,12 @@ public class InviteCodeController {
 
         log.info("User '{}' generating invite code for role '{}', event '{}'", creatorId, roleName, eventId);
 
-        validateInviteCreation(jwt, roleName, eventId, creatorId);
-
-        InviteCodeResponseDto response = inviteCodeService.generateInviteCode(
-                creatorId, roleName, eventId, request.getExpirationHours());
+        InviteCodeResponseDto response = Stages.run("CREATE_INVITE", "userId=" + creatorId + " eventId=" + eventId,
+                () -> {
+                    validateInviteCreation(jwt, roleName, eventId, creatorId);
+                    return inviteCodeService.generateInviteCode(
+                            creatorId, roleName, eventId, request.getExpirationHours());
+                });
 
         log.info("Generated invite '{}' for role '{}'", response.getId(), roleName);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -68,7 +71,8 @@ public class InviteCodeController {
     ) {
         UUID userId = parseUserId(jwt);
         log.info("User '{}' redeeming an invite", userId);
-        RedeemInviteCodeResponseDto response = inviteCodeService.redeemInviteCode(userId, request.getCode());
+        RedeemInviteCodeResponseDto response = Stages.run("REDEEM_INVITE", "userId=" + userId,
+                () -> inviteCodeService.redeemInviteCode(userId, request.getCode()));
         log.info("User '{}' redeemed invite code, assigned role '{}'", userId, response.getRoleAssigned());
         return ResponseEntity.ok(response);
     }
@@ -83,7 +87,10 @@ public class InviteCodeController {
         UUID revokerId = parseUserId(jwt);
         boolean isAdmin = hasRole(jwt, "ADMIN");
         log.info("User '{}' (admin={}) revoking invite code '{}', reason: {}", revokerId, isAdmin, codeId, reason);
-        inviteCodeService.revokeInviteCode(revokerId, codeId, reason, isAdmin);
+        Stages.run("REVOKE_INVITE", "userId=" + revokerId + " inviteId=" + codeId, () -> {
+            inviteCodeService.revokeInviteCode(revokerId, codeId, reason, isAdmin);
+            return null;
+        });
         return ResponseEntity.noContent().build();
     }
 

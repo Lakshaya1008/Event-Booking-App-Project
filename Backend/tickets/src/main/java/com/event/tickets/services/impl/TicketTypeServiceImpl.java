@@ -1,5 +1,6 @@
 package com.event.tickets.services.impl;
 
+import com.event.tickets.util.Stages;
 import com.event.tickets.domain.CreateTicketTypeRequest;
 import com.event.tickets.domain.UpdateTicketTypeRequest;
 import com.event.tickets.domain.entities.AuditAction;
@@ -104,6 +105,8 @@ public class TicketTypeServiceImpl implements TicketTypeService {
                             String.format("Ticket type with ID %s was not found", ticketTypeId));
                 });
 
+        Stages.mark("SEATS_LOCKED");
+
         if (!ticketType.getEvent().getId().equals(eventId)) {
             auditPurchaseFailure(userId, event, "CROSS_EVENT_PURCHASE_ATTEMPT", clientIp, userAgent);
             throw new InvalidBusinessStateException(
@@ -199,6 +202,8 @@ public class TicketTypeServiceImpl implements TicketTypeService {
             discountAmount = BigDecimal.ZERO;
         }
 
+        Stages.mark("CHECKS_PASSED");
+
         // Create tickets + QR codes.
         List<Ticket> createdTickets = new ArrayList<>();
         for (int i = 0; i < quantity; i++) {
@@ -213,6 +218,7 @@ public class TicketTypeServiceImpl implements TicketTypeService {
             qrCodeService.generateQrCode(savedTicket);
             createdTickets.add(savedTicket);
         }
+        Stages.mark("TICKETS_SAVED");
 
         emitTicketPurchasedAudit(user, event, ticketType, quantity);
 
