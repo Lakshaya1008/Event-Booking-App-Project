@@ -12,8 +12,11 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
+import com.event.tickets.exceptions.InvalidInputException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Component
 @Slf4j
@@ -81,12 +84,21 @@ public class PageableSizeValidator implements HandlerMethodArgumentResolver {
             requestedSize = maxPageSize;
         }
 
-        // Preserve client sort contract while enforcing page/size limits.
-        Sort sort = resolveSort(webRequest.getParameterValues("sort"));
+        Sort sort = resolveSort(webRequest.getParameterValues("sort"), sortableFields(parameter));
         return PageRequest.of(pageNumber, requestedSize, sort);
     }
 
-    private Sort resolveSort(String[] sortParams) {
+    /** Only listed fields: any other name would fail in the database or reveal the order of a hidden field. */
+    private static Set<String> sortableFields(MethodParameter parameter) {
+        Set<String> fields = new HashSet<>(Set.of("id", "createdAt"));
+        SortableBy sortableBy = parameter.getParameterAnnotation(SortableBy.class);
+        if (sortableBy != null) {
+            fields.addAll(List.of(sortableBy.value()));
+        }
+        return fields;
+    }
+
+    private Sort resolveSort(String[] sortParams, Set<String> sortableFields) {
         if (sortParams == null || sortParams.length == 0) {
             return Sort.unsorted();
         }
@@ -101,6 +113,10 @@ public class PageableSizeValidator implements HandlerMethodArgumentResolver {
             String property = parts[0].trim();
             if (property.isEmpty()) {
                 continue;
+            }
+
+            if (!sortableFields.contains(property)) {
+                throw new InvalidInputException("You can't sort by this field.");
             }
 
             Sort.Direction direction = Sort.Direction.ASC;

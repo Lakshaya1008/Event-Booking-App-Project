@@ -2,6 +2,7 @@ package com.event.tickets.controllers;
 
 import static com.event.tickets.util.JwtUtil.parseUserId;
 
+import com.event.tickets.config.SortableBy;
 import com.event.tickets.domain.CreateEventRequest;
 import com.event.tickets.domain.UpdateEventRequest;
 import com.event.tickets.domain.dtos.CreateEventRequestDto;
@@ -107,7 +108,8 @@ public class EventController {
     @GetMapping
     @PreAuthorize("hasRole('ORGANIZER')")
     public ResponseEntity<Page<ListEventResponseDto>> listEvents(
-            @AuthenticationPrincipal Jwt jwt, Pageable pageable
+            @AuthenticationPrincipal Jwt jwt,
+            @SortableBy({"name", "venue", "start", "end", "salesStart", "salesEnd"}) Pageable pageable
     ) {
         UUID userId = parseUserId(jwt);
         Page<Event> events = eventService.listEventsForOrganizer(userId, pageable);
