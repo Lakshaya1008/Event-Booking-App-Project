@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Please sign in."),
+    ACCOUNT_NOT_SET_UP(HttpStatus.UNAUTHORIZED, "Your account isn't set up here yet. Contact support."),
     NOT_ALLOWED(HttpStatus.FORBIDDEN, "You don't have access to this."),
     ROLE_PENDING(HttpStatus.FORBIDDEN, "Your request is waiting for approval."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "We couldn't find that."),

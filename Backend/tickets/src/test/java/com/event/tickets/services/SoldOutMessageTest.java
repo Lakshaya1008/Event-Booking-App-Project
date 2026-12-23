@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.event.tickets.domain.dtos.ErrorDto;
 import com.event.tickets.exceptions.ErrorCode;
+import com.event.tickets.exceptions.TicketLimitReachedException;
 import com.event.tickets.exceptions.TicketsSoldOutException;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -19,5 +21,12 @@ class SoldOutMessageTest {
     void message(int left, String expected) {
         String message = TicketsSoldOutException.left(left).getMessage();
         assertThat(ErrorDto.of(ErrorCode.SOLD_OUT, message, null).message()).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("the per-person limit says the count includes cancelled tickets")
+    void limit() {
+        assertThat(new TicketLimitReachedException(10, 5).getMessage()).isEqualTo(
+                "You can buy up to 10 tickets of this type. You have already bought 5, including cancelled ones.");
     }
 }

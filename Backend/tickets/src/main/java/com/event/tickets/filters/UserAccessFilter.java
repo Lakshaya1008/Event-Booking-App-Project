@@ -97,7 +97,7 @@ public class UserAccessFilter extends OncePerRequestFilter {
         }
         if (user == null) {
             log.warn("User not found in database: userId={}", userId);
-            ErrorWriter.write(response, ErrorCode.UNAUTHENTICATED);
+            ErrorWriter.write(response, ErrorCode.ACCOUNT_NOT_SET_UP);
             return;
         }
 

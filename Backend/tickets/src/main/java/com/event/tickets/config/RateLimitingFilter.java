@@ -80,6 +80,7 @@ public class RateLimitingFilter implements Filter {
         }
     }
 
+    /** 10 req/min for auth endpoints */
     private Bucket createAuthBucket() {
         return Bucket.builder()
                 .addLimit(Bandwidth.classic(10, Refill.intervally(10, Duration.ofMinutes(1))))
