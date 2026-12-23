@@ -2,7 +2,6 @@ export interface ErrorResponse {
   error: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type BackendError = ErrorResponse | DetailedErrorResponse;
 
 export const isErrorResponse = (obj: unknown): obj is BackendError => {
@@ -223,7 +222,7 @@ export interface PurchaseTicketRequest {
 }
 
 // Purchase ticket response - array of tickets
-export interface PurchaseTicketResponse extends TicketSummary {}
+export type PurchaseTicketResponse = TicketSummary;
 
 // Sales dashboard data
 export interface SalesDashboard {
