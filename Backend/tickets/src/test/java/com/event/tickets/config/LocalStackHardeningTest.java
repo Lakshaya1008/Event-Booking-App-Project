@@ -26,9 +26,11 @@ class LocalStackHardeningTest {
                 "add_header X-Content-Type-Options \"nosniff\" always;",
                 "add_header X-Frame-Options \"DENY\" always;",
                 "add_header Referrer-Policy \"strict-origin-when-cross-origin\" always;",
-                "add_header Permissions-Policy \"camera=(self), microphone=(), geolocation=()\" always;",
-                // without this, a location with its own add_header drops all the headers above
-                "add_header_inherit merge;");
+                "add_header Permissions-Policy \"camera=(self), microphone=(), geolocation=()\" always;");
+        // "always" keeps the policy on error pages too
+        assertThat(nginx).containsPattern("add_header Content-Security-Policy \"[^\"]+\" always;");
+        // the cached files have their own add_header, which would otherwise drop all the headers above
+        assertThat(nginx).containsPattern("location /assets/ \\{[^}]*add_header_inherit merge;");
         assertThat(nginx).doesNotContain("'unsafe-eval'", "script-src 'self' 'unsafe-inline'");
     }
 
