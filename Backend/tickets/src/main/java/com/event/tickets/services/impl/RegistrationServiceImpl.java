@@ -197,7 +197,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                 inviteCode.setRedeemedBy(user);
                 inviteCode.setRedeemedAt(LocalDateTime.now());
                 inviteCodeRepository.save(inviteCode);
-                log.info("Invite code redeemed: code={}", inviteCode.getCode());
+                log.info("Invite redeemed: inviteId={}", inviteCode.getId());
             }
 
             // Step 8: Audit success
@@ -302,7 +302,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     private InviteCode validateAndGetInviteCode(String code) {
         InviteCode inviteCode = inviteCodeRepository.findByCodeForUpdate(code)
-                .orElseThrow(() -> new InviteCodeNotFoundException("Invite code not found: " + code));
+                .orElseThrow(() -> new InviteCodeNotFoundException("Invite code not found"));
 
         if ("STAFF".equals(inviteCode.getRoleName()) && inviteCode.getEvent() == null) {
             throw new InvalidInviteCodeException("STAFF invite code must be tied to an event");

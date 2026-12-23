@@ -24,6 +24,7 @@ import com.event.tickets.services.KeycloakAdminService;
 import com.event.tickets.services.SystemUserProvider;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +34,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static com.event.tickets.util.RequestUtil.extractClientIp;
 import static com.event.tickets.util.RequestUtil.extractUserAgent;
@@ -50,6 +56,9 @@ public class InviteCodeServiceImpl implements InviteCodeService {
     private final KeycloakAdminService keycloakAdminService;
     private final AuditLogService auditLogService;
     private final SystemUserProvider systemUserProvider;
+    private final PlatformTransactionManager transactionManager;
+
+    private static final String ADMIN = "ADMIN";
 
     private static final String CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 16;
@@ -121,7 +130,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             }
         }
 
-        log.info("Generated invite code '{}' for role '{}', expires at {}", code, roleName, expiresAt);
+        log.info("Generated invite '{}' for role '{}', expires at {}", inviteCode.getId(), roleName, expiresAt);
         return mapToResponseDto(inviteCode);
     }
 
@@ -130,16 +139,14 @@ public class InviteCodeServiceImpl implements InviteCodeService {
     @Override
     @Transactional
     public RedeemInviteCodeResponseDto redeemInviteCode(UUID userId, String code) {
-        log.info("User '{}' redeeming invite code '{}'", userId, code);
-
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(
                         String.format("User with ID '%s' not found", userId)));
 
+        InviteCode inviteCode = null;
         try {
-            InviteCode inviteCode = inviteCodeRepository.findByCodeForUpdate(code)
-                    .orElseThrow(() -> new InviteCodeNotFoundException(
-                            String.format("Invite code '%s' not found", code)));
+            inviteCode = inviteCodeRepository.findByCodeForUpdate(code)
+                    .orElseThrow(() -> new InviteCodeNotFoundException("Invite code not found"));
 
             if ("STAFF".equals(inviteCode.getRoleName()) && inviteCode.getEvent() == null) {
                 throw new InvalidInviteCodeException("STAFF invite code must be tied to an event");
@@ -151,70 +158,47 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             if (inviteCode.getStatus() == InviteCodeStatus.EXPIRED
                     && statusBeforeCheck != InviteCodeStatus.EXPIRED) {
                 inviteCodeRepository.save(inviteCode);
-                log.info("Persisted EXPIRED status for code '{}' before validation", inviteCode.getCode());
+                log.info("Persisted EXPIRED status for invite '{}' before validation", inviteCode.getId());
             }
 
             validateCodeForRedemption(inviteCode);
 
+            List<String> rolesBefore;
+            try {
+                rolesBefore = keycloakAdminService.getUserRoles(userId);
+            } catch (Exception e) {
+                log.error("Could not read roles from Keycloak for user '{}'", userId, e);
+                emitFailedInviteRedemption(user, inviteCode, "KEYCLOAK_UNAVAILABLE: " + e.getMessage());
+                throw new InvalidBusinessStateException(
+                        "Could not check your current roles right now. Please try again later.", e);
+            }
+
+            // Approval belongs to the whole account today, so an organizer cannot wait for approval
+            // of the admin role without losing access to their own events. Refuse instead.
+            if (ADMIN.equals(inviteCode.getRoleName())
+                    && rolesBefore.contains("ORGANIZER") && !rolesBefore.contains(ADMIN)) {
+                emitFailedInviteRedemption(user, inviteCode, "ADMIN_INVITE_USED_BY_ORGANIZER");
+                throw new InvalidBusinessStateException(
+                        "Admin invites can't be used by an organizer account. Ask an admin to give you the role.");
+            }
+
             // Redeeming works for already-approved users and bypasses the approval gate, so a
-            // privileged role must not become active without admin review. Admins are exempt.
+            // privileged role must not become active without admin review. No new review is needed
+            // when the user already holds this role or a higher one; otherwise an approved STAFF
+            // member accepting a second STAFF invite would be locked out of what they already do.
             boolean needsApproval = false;
             if (!"ATTENDEE".equals(inviteCode.getRoleName())
                     && user.getApprovalStatus() == ApprovalStatus.APPROVED) {
-                List<String> rolesBefore;
-                try {
-                    rolesBefore = keycloakAdminService.getUserRoles(userId);
-                } catch (Exception e) {
-                    log.error("Could not read roles from Keycloak for user '{}'", userId, e);
-                    emitFailedInviteRedemption(user, inviteCode, "KEYCLOAK_UNAVAILABLE: " + e.getMessage());
-                    throw new InvalidBusinessStateException(
-                            "Could not check your current roles right now. Please try again later.", e);
-                }
-                // No new review is needed when the user already holds this role or a higher one
-                // (ADMIN, ORGANIZER); otherwise an approved STAFF member accepting a second STAFF
-                // invite would be locked out of everything they already do.
-                boolean alreadyCovered = rolesBefore != null
-                        && (rolesBefore.contains("ADMIN")
+                boolean alreadyCovered = rolesBefore.contains(ADMIN)
                         || rolesBefore.contains("ORGANIZER")
-                        || rolesBefore.contains(inviteCode.getRoleName()));
+                        || rolesBefore.contains(inviteCode.getRoleName());
                 if (!alreadyCovered) {
                     user.setApprovalStatus(ApprovalStatus.PENDING);
                     user.setApprovedAt(null);
                     userRepository.save(user);
                     needsApproval = true;
-                    log.info("User '{}' set to PENDING approval after redeeming a {} code",
+                    log.info("User '{}' set to PENDING approval after redeeming a {} invite",
                             userId, inviteCode.getRoleName());
-                }
-            }
-
-            // Assign role in Keycloak
-            try {
-                keycloakAdminService.assignRoleToUser(userId, inviteCode.getRoleName());
-                log.info("Assigned role '{}' to user '{}'", inviteCode.getRoleName(), userId);
-            } catch (Exception e) {
-                log.error("Failed to assign role in Keycloak", e);
-                emitFailedInviteRedemption(user, inviteCode, "ROLE_ASSIGNMENT_FAILED: " + e.getMessage());
-                throw new InvalidBusinessStateException(
-                        String.format("Failed to assign role '%s' in Keycloak: %s",
-                                inviteCode.getRoleName(), e.getMessage()), e);
-            }
-
-            // BEFORE: getUserRoles() was called inside the ADMIN block AND again unconditionally
-            // at the end — two Keycloak calls for ADMIN redemptions, one wasted call for all others.
-            List<String> currentRoles = keycloakAdminService.getUserRoles(userId);
-
-            // High-severity audit for ADMIN role grants
-            if ("ADMIN".equals(inviteCode.getRoleName())) {
-                try {
-                    if (currentRoles != null && currentRoles.stream().anyMatch("ADMIN"::equals)) {
-                        log.warn("HIGH-SEVERITY: ADMIN role granted to user '{}' via invite code '{}'",
-                                userId, inviteCode.getCode());
-                        emitAdminRoleGrantedAudit(user, inviteCode);
-                    }
-                } catch (InvalidBusinessStateException e) {
-                    throw e;
-                } catch (Exception e) {
-                    log.warn("Could not emit ADMIN audit during redemption, proceeding", e);
                 }
             }
 
@@ -239,8 +223,37 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             inviteCode.setRedeemedAt(LocalDateTime.now());
             inviteCodeRepository.save(inviteCode);
 
-            log.info("Successfully redeemed invite code '{}' for user '{}'", code, user.getName());
             emitInviteRedeemedAudit(user, inviteCode);
+            if (ADMIN.equals(inviteCode.getRoleName())) {
+                emitAdminRoleGrantedAudit(user, inviteCode);
+            }
+
+            // Keycloak cannot be rolled back with the database, so the role comes last: everything
+            // above is already written, and the role is taken back if the save still fails.
+            inviteCodeRepository.flush();
+            if (!rolesBefore.contains(inviteCode.getRoleName())) {
+                takeRoleBackIfNotCommitted(user, inviteCode);
+            }
+            try {
+                keycloakAdminService.assignRoleToUser(userId, inviteCode.getRoleName());
+            } catch (Exception e) {
+                log.error("Failed to assign role in Keycloak", e);
+                emitFailedInviteRedemption(user, inviteCode, "ROLE_ASSIGNMENT_FAILED: " + e.getMessage());
+                throw new InvalidBusinessStateException(
+                        String.format("Failed to assign role '%s' in Keycloak: %s",
+                                inviteCode.getRoleName(), e.getMessage()), e);
+            }
+            if (ADMIN.equals(inviteCode.getRoleName())) {
+                log.warn("HIGH-SEVERITY: ADMIN role granted to user '{}' via invite '{}'",
+                        userId, inviteCode.getId());
+            }
+            log.info("User '{}' redeemed invite '{}' for role '{}'",
+                    userId, inviteCode.getId(), inviteCode.getRoleName());
+
+            List<String> currentRoles = new ArrayList<>(rolesBefore);
+            if (!currentRoles.contains(inviteCode.getRoleName())) {
+                currentRoles.add(inviteCode.getRoleName());
+            }
 
             return new RedeemInviteCodeResponseDto(
                     needsApproval
@@ -251,7 +264,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
                     currentRoles);
 
         } catch (InvalidInviteCodeException | InviteCodeNotFoundException e) {
-            emitFailedInviteRedemption(user, null, e.getClass().getSimpleName() + ": " + e.getMessage());
+            emitFailedInviteRedemption(user, inviteCode, e.getClass().getSimpleName() + ": " + e.getMessage());
             throw e;
         }
     }
@@ -283,7 +296,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
         inviteCode.setRevokedReason(reason);
         inviteCodeRepository.save(inviteCode);
 
-        log.info("Revoked invite code '{}' by revoker '{}' (admin={})", inviteCode.getCode(), revokerId, isAdmin);
+        log.info("Revoked invite '{}' by revoker '{}' (admin={})", inviteCode.getId(), revokerId, isAdmin);
     }
 
     // ── GET / LIST ────────────────────────────────────────────────────────────
@@ -329,19 +342,48 @@ public class InviteCodeServiceImpl implements InviteCodeService {
 
     private void validateCodeForRedemption(InviteCode inviteCode) {
         if (inviteCode.getStatus() == InviteCodeStatus.REDEEMED)
-            throw new InvalidInviteCodeException(String.format(
-                    "Invite code '%s' has already been redeemed by %s on %s",
-                    inviteCode.getCode(), inviteCode.getRedeemedBy().getName(), inviteCode.getRedeemedAt()));
+            throw new InvalidInviteCodeException("This invite code has already been redeemed");
         if (inviteCode.getStatus() == InviteCodeStatus.EXPIRED)
-            throw new InvalidInviteCodeException(String.format(
-                    "Invite code '%s' expired on %s", inviteCode.getCode(), inviteCode.getExpiresAt()));
+            throw new InvalidInviteCodeException("This invite code expired on " + inviteCode.getExpiresAt());
         if (inviteCode.getStatus() == InviteCodeStatus.REVOKED)
-            throw new InvalidInviteCodeException(String.format(
-                    "Invite code '%s' has been revoked. Reason: %s",
-                    inviteCode.getCode(), inviteCode.getRevokedReason()));
+            throw new InvalidInviteCodeException(
+                    "This invite code has been revoked. Reason: " + inviteCode.getRevokedReason());
         if (!inviteCode.isValid())
-            throw new InvalidInviteCodeException(String.format(
-                    "Invite code '%s' is not valid for redemption", inviteCode.getCode()));
+            throw new InvalidInviteCodeException("This invite code is not valid");
+    }
+
+    /**
+     * Registers a check that runs when the transaction ends. If it did not commit, the invite is
+     * unused again, so the new role must go too. If Keycloak cannot be reached at that moment the
+     * role stays, and the log and the audit log say so for an admin to fix.
+     */
+    private void takeRoleBackIfNotCommitted(User user, InviteCode inviteCode) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        String roleName = inviteCode.getRoleName();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_COMMITTED) {
+                    return;
+                }
+                // The ended transaction is still attached to this thread, so use new ones.
+                TransactionTemplate newTransaction = new TransactionTemplate(transactionManager);
+                newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+                try {
+                    newTransaction.executeWithoutResult(s ->
+                            keycloakAdminService.revokeRoleFromUser(user.getId(), roleName));
+                    log.warn("Invite '{}' was not redeemed, role '{}' taken back from user '{}'",
+                            inviteCode.getId(), roleName, user.getId());
+                } catch (Exception e) {
+                    log.error("ACTION NEEDED: user '{}' may still hold role '{}' in Keycloak after a failed "
+                            + "redemption of invite '{}'. Remove it.", user.getId(), roleName, inviteCode.getId(), e);
+                    newTransaction.executeWithoutResult(s -> emitFailedInviteRedemption(
+                            user, inviteCode, "ROLE_NOT_TAKEN_BACK: " + roleName));
+                }
+            }
+        });
     }
 
     private String generateRandomCode() {
@@ -379,7 +421,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
                     .actor(user).targetUser(user)
                     .event(inviteCode.getEvent())
                     .resourceType("INVITE_CODE").resourceId(inviteCode.getId())
-                    .details(String.format("code=%s,role=%s", inviteCode.getCode(), inviteCode.getRoleName()))
+                    .details("role=" + inviteCode.getRoleName())
                     .ipAddress(extractClientIp(getCurrentRequest()))
                     .userAgent(extractUserAgent(getCurrentRequest()))
                     .build();
@@ -395,8 +437,8 @@ public class InviteCodeServiceImpl implements InviteCodeService {
                     .action(AuditAction.ADMIN_ROLE_GRANTED_VIA_INVITE)
                     .actor(newAdmin).targetUser(newAdmin)
                     .resourceType("INVITE_CODE").resourceId(inviteCode.getId())
-                    .details(String.format("ADMIN role granted via invite code '%s' created by '%s'",
-                            inviteCode.getCode(), inviteCode.getCreatedBy().getName()))
+                    .details(String.format("ADMIN role granted via invite created by '%s'",
+                            inviteCode.getCreatedBy().getName()))
                     .ipAddress(extractClientIp(getCurrentRequest()))
                     .userAgent(extractUserAgent(getCurrentRequest()))
                     .build();
@@ -415,8 +457,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
                     .event(inviteCode != null ? inviteCode.getEvent() : null)
                     .resourceType("INVITE_CODE")
                     .resourceId(inviteCode != null ? inviteCode.getId() : null)
-                    .details("code=" + (inviteCode != null ? inviteCode.getCode() : "NOT_FOUND")
-                            + ",reason=" + reason)
+                    .details("reason=" + reason)
                     .ipAddress(extractClientIp(getCurrentRequest()))
                     .userAgent(extractUserAgent(getCurrentRequest()))
                     .build();
