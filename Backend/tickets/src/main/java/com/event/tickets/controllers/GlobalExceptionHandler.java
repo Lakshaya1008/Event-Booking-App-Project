@@ -1,7 +1,6 @@
 package com.event.tickets.controllers;
 
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import com.event.tickets.exceptions.TicketAlreadyUsedException;
 import com.event.tickets.exceptions.TicketLimitReachedException;
@@ -50,9 +49,6 @@ import tools.jackson.databind.DatabindException;
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
-
-    @Value("${spring.profiles.active:prod}")
-    private String activeProfile;
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorDto> handleValidationException(
@@ -158,7 +154,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(RegistrationException.class)
     public ResponseEntity<ErrorDto> handleRegistrationFailed(Exception ex, HttpServletRequest request) {
         log.error("Registration failed: {}", ex.getMessage());
-        return answer(ErrorCode.REGISTRATION_FAILED, sanitizeErrorMessage(ex.getMessage()));
+        return answer(ErrorCode.REGISTRATION_FAILED);
     }
 
     @ExceptionHandler(KeycloakUserCreationException.class)
@@ -237,18 +233,5 @@ public class GlobalExceptionHandler {
 
     private static ResponseEntity<ErrorDto> send(ErrorDto error) {
         return ResponseEntity.status(error.status()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(error);
-    }
-
-    private String sanitizeErrorMessage(String message) {
-        if (message == null) return "An error occurred";
-        if ("dev".equals(activeProfile) || "local".equals(activeProfile)) return message;
-
-        String sanitized = message;
-        sanitized = sanitized.replaceAll("(?i)user with id '[a-f0-9-]{36}'", "user");
-        sanitized = sanitized.replaceAll("(?i)event with id '[a-f0-9-]{36}'", "event");
-        sanitized = sanitized.replaceAll("(?i)at [a-z0-9._]+\\([^)]+\\)", "");
-        sanitized = sanitized.replaceAll("(?i)SQL.*?;", "database query");
-        if (sanitized.length() > 300) sanitized = sanitized.substring(0, 300) + "...";
-        return sanitized;
     }
 }

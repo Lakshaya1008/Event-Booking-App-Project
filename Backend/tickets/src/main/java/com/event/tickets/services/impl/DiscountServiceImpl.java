@@ -56,9 +56,7 @@ public class DiscountServiceImpl implements DiscountService {
         boolean activeValue = request.getActive() != null ? request.getActive() : true;
         if (activeValue &&
                 discountRepository.existsActiveDiscountForTicketType(ticketTypeId, LocalDateTime.now())) {
-            throw new DiscountAlreadyExistsException(String.format(
-                    "An active discount already exists for ticket type %s. " +
-                            "Only one active discount per ticket type is allowed.", ticketTypeId));
+            throw new DiscountAlreadyExistsException("This ticket type already has an active discount.");
         }
 
         Discount discount = Discount.builder()
@@ -97,14 +95,7 @@ public class DiscountServiceImpl implements DiscountService {
             int discountedTicketsSold = ticketRepository.countDiscountedActiveByTicketTypeId(
                     ticketTypeId, TicketStatusEnum.CANCELLED, BigDecimal.ZERO);
             if (discountedTicketsSold > 0) {
-                throw new InvalidInputException(String.format(
-                        "Cannot change discount type or value for ticket type '%s' — " +
-                                "%d active ticket(s) were sold with this discount applied. " +
-                                "The original pricing is recorded on each ticket (originalPrice, pricePaid, discountApplied). " +
-                                "Changing the discount definition now would make the Discount record inconsistent " +
-                                "with the ticket audit trail. " +
-                                "To apply a different discount, deactivate this one (set active=false) and create a new discount.",
-                        ticketTypeId, discountedTicketsSold));
+                throw new InvalidInputException("This discount has already been used on sold tickets, so its type and value can't change.");
             }
         }
 
@@ -117,9 +108,7 @@ public class DiscountServiceImpl implements DiscountService {
         boolean willBeActive = request.getActive() != null ? request.getActive() : existing.isActive();
         if (willBeActive && request.getValidTo().isAfter(now)
                 && discountRepository.existsOtherActiveDiscountForTicketType(ticketTypeId, now, discountId)) {
-            throw new DiscountAlreadyExistsException(String.format(
-                    "Cannot activate or extend discount %s. Another active discount exists for ticket type %s.",
-                    discountId, ticketTypeId));
+            throw new DiscountAlreadyExistsException("This ticket type already has an active discount.");
         }
 
         existing.setDiscountType(request.getDiscountType());

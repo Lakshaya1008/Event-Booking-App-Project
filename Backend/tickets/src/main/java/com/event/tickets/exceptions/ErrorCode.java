@@ -35,7 +35,7 @@ public enum ErrorCode {
     TICKET_TYPE_DELETE_NOT_ALLOWED(HttpStatus.CONFLICT, null),
     DISCOUNT_ALREADY_EXISTS(HttpStatus.CONFLICT, null),
     EMAIL_ALREADY_REGISTERED(HttpStatus.CONFLICT, "An account with this email address already exists."),
-    REGISTRATION_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, null),
+    REGISTRATION_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "We couldn't create your account. Try again later."),
     KEYCLOAK_USER_CREATION_FAILED(HttpStatus.CONFLICT,
             "Failed to create your account. This may indicate the email is already registered in the authentication system."),
     CONCURRENT_MODIFICATION(HttpStatus.CONFLICT,

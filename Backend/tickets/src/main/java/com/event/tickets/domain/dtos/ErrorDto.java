@@ -16,8 +16,16 @@ public record ErrorDto(int status, String title, String code, String message, St
 
     public static ErrorDto of(ErrorCode code, String message, List<FieldProblem> fieldErrors) {
         return new ErrorDto(code.status().value(), code.status().getReasonPhrase(), code.name(),
-                message == null || message.isBlank() ? code.message() : message,
+                text(code, message),
                 MDC.get(RequestIds.LOG_KEY), fieldErrors);
+    }
+
+    /** Never empty: a rule that gave no text still gets an answer the website can show. */
+    private static String text(ErrorCode code, String message) {
+        if (message != null && !message.isBlank()) {
+            return message;
+        }
+        return code.message() != null ? code.message() : "Something about this request isn't allowed.";
     }
 
     public static ErrorDto of(ErrorCode code) {

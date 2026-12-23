@@ -24,6 +24,15 @@ class SoldOutMessageTest {
     }
 
     @Test
+    @DisplayName("an error without its own text still has a message")
+    void neverEmpty() {
+        assertThat(ErrorDto.of(ErrorCode.INVALID_ARGUMENT, null, null).message())
+                .isEqualTo("Something about this request isn't allowed.");
+        assertThat(ErrorDto.of(ErrorCode.REGISTRATION_FAILED).message())
+                .isEqualTo("We couldn't create your account. Try again later.");
+    }
+
+    @Test
     @DisplayName("the per-person limit says the count includes cancelled tickets")
     void limit() {
         assertThat(new TicketLimitReachedException(10, 5).getMessage()).isEqualTo(
