@@ -42,7 +42,7 @@ public class DiscountServiceImpl implements DiscountService {
                                    CreateDiscountRequestDto request) {
         log.info("Creating discount for ticket type {} by organizer {}", ticketTypeId, organizerId);
 
-        TicketType ticketType = requireOwnedTicketType(organizerId, eventId, ticketTypeId);
+        TicketType ticketType = lockOwnedTicketType(organizerId, eventId, ticketTypeId);
 
         if (ticketType.getPrice() == null || ticketType.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
             // A discount on a free ticket type made every purchase of it fail.
@@ -83,7 +83,7 @@ public class DiscountServiceImpl implements DiscountService {
                                    UUID discountId, CreateDiscountRequestDto request) {
         log.info("Updating discount {} by organizer {}", discountId, organizerId);
 
-        requireOwnedTicketType(organizerId, eventId, ticketTypeId);
+        lockOwnedTicketType(organizerId, eventId, ticketTypeId);
         Discount existing = requireDiscountOfTicketType(discountId, ticketTypeId);
 
         // Full-price tickets (discountApplied = 0) are not affected by discount definition changes.
@@ -179,6 +179,17 @@ public class DiscountServiceImpl implements DiscountService {
     private TicketType requireOwnedTicketType(UUID organizerId, UUID eventId, UUID ticketTypeId) {
         authorizationService.requireOrganizerAccess(organizerId, eventId);
         return ticketTypeRepository.findByIdAndEventId(ticketTypeId, eventId)
+                .orElseThrow(() -> new TicketTypeNotFoundException(
+                        String.format("Ticket type %s not found for event %s", ticketTypeId, eventId)));
+    }
+
+    /**
+     * For writes. The row lock makes the "is there already an active discount?" check and the save
+     * that follows it one step, so two requests at once cannot both pass the check.
+     */
+    private TicketType lockOwnedTicketType(UUID organizerId, UUID eventId, UUID ticketTypeId) {
+        authorizationService.requireOrganizerAccess(organizerId, eventId);
+        return ticketTypeRepository.findByIdAndEventIdWithLock(ticketTypeId, eventId)
                 .orElseThrow(() -> new TicketTypeNotFoundException(
                         String.format("Ticket type %s not found for event %s", ticketTypeId, eventId)));
     }

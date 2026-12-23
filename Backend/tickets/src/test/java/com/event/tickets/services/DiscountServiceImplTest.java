@@ -93,6 +93,8 @@ class DiscountServiceImplTest {
         // Every discount method now confirms the ticket type belongs to the event in the URL.
         lenient().when(ticketTypeRepository.findByIdAndEventId(ticketTypeId, eventId))
                 .thenReturn(Optional.of(ticketType));
+        lenient().when(ticketTypeRepository.findByIdAndEventIdWithLock(ticketTypeId, eventId))
+                .thenReturn(Optional.of(ticketType));
     }
 
     @Test
