@@ -38,6 +38,9 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import com.event.tickets.exceptions.EmailAlreadyInUseException;
+import com.event.tickets.domain.dtos.RegisterRequestDto;
+import com.event.tickets.controllers.AuthController;
 
 /**
  * Keycloak does not take part in the database transaction, so what happens to the role when the
@@ -48,6 +51,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class InviteRedemptionPostgresTest extends PostgresIntegrationTest {
 
     @Autowired private InviteCodeService inviteCodeService;
+    @Autowired private AuthController authController;
     @Autowired private InviteCodeRepository inviteCodeRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private AuditLogRepository auditLogRepository;
@@ -173,6 +177,32 @@ class InviteRedemptionPostgresTest extends PostgresIntegrationTest {
             assertThat(output.getAll()).doesNotContain(code);
             assertThat(audit).noneMatch(details -> details.contains(code));
         }
+    }
+
+    @Test
+    @DisplayName("an invite found to be expired when someone tries it stays marked as expired")
+    void expiryFoundOnRedeemIsSaved() {
+        InviteCode invite = saveInvite("ATTENDEE");
+        invite.setExpiresAt(Instant.now().minus(Duration.ofHours(1)));
+        inviteCodeRepository.save(invite);
+
+        assertThatThrownBy(() -> inviteCodeService.redeemInviteCode(user.getId(), invite.getCode()))
+                .isInstanceOf(InvalidInviteCodeException.class);
+
+        assertThat(status(invite)).isEqualTo(InviteCodeStatus.EXPIRED);
+    }
+
+    @Test
+    @DisplayName("registration writes no email address to the log, also when it is refused")
+    void registrationLogsNoEmail(CapturedOutput output) {
+        String email = "private-" + UUID.randomUUID() + "@example.com";
+        when(keycloakAdminService.createUser(anyString(), anyString(), anyString())).thenReturn(UUID.randomUUID());
+        RegisterRequestDto request = new RegisterRequestDto(null, email, "Passw0rd!x", "Private Person");
+
+        authController.register(request);
+        assertThatThrownBy(() -> authController.register(request)).isInstanceOf(EmailAlreadyInUseException.class);
+
+        assertThat(output.getAll()).doesNotContain(email);
     }
 
     /** Redeems inside a transaction that then fails, like a lost database connection at the end. */

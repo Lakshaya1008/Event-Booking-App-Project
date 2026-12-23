@@ -140,7 +140,8 @@ public class InviteCodeServiceImpl implements InviteCodeService {
     // ── REDEEM ────────────────────────────────────────────────────────────────
 
     @Override
-    @Transactional
+    // A refused code is thrown before anything is written, except marking it expired: keep that.
+    @Transactional(noRollbackFor = InvalidInviteCodeException.class)
     public RedeemInviteCodeResponseDto redeemInviteCode(UUID userId, String code) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(

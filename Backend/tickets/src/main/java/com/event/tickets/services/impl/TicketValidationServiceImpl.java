@@ -73,7 +73,7 @@ public class TicketValidationServiceImpl implements TicketValidationService {
             Stages.mark("TICKET_FOUND ticketId=" + ticket.getId());
             authorizationService.requireOrganizerOrStaffAccess(userId, event);
             Stages.mark("ACCESS_CHECKED");
-            TicketValidation result = validateTicket(ticket, TicketValidationMethod.QR_SCAN, validator);
+            TicketValidation result = validateOrRecordRefusal(ticket, TicketValidationMethod.QR_SCAN, validator);
             emitSuccessfulTicketValidation(validator, ticket, "QR_SCAN");
             return result;
         } catch (QrCodeNotFoundException e) {
@@ -100,7 +100,7 @@ public class TicketValidationServiceImpl implements TicketValidationService {
             Stages.mark("TICKET_FOUND ticketId=" + ticket.getId());
             authorizationService.requireOrganizerOrStaffAccess(userId, event);
             Stages.mark("ACCESS_CHECKED");
-            TicketValidation result = validateTicket(ticket, TicketValidationMethod.MANUAL, validator);
+            TicketValidation result = validateOrRecordRefusal(ticket, TicketValidationMethod.MANUAL, validator);
             emitSuccessfulTicketValidation(validator, ticket, "MANUAL");
             return result;
         } catch (TicketNotFoundException e) {
@@ -119,6 +119,19 @@ public class TicketValidationServiceImpl implements TicketValidationService {
      *                  - no prior VALID → creates VALID record, transitions ticket to VALIDATED
      *                  - prior VALID found → creates INVALID record (duplicate scan)
      */
+    /** A refused ticket, such as one already used, is what the audit log most needs to show. */
+    private TicketValidation validateOrRecordRefusal(Ticket ticket, TicketValidationMethod method, User validator) {
+        try {
+            return validateTicket(ticket, method, validator);
+        } catch (InvalidBusinessStateException e) {
+            String reason = e instanceof TicketAlreadyUsedException ? "TICKET_ALREADY_USED"
+                    : TicketStatusEnum.CANCELLED.equals(ticket.getStatus()) ? "TICKET_CANCELLED"
+                    : "TICKET_NOT_VALID";
+            emitFailedTicketValidation(validator, ticket, reason, method.name());
+            throw e;
+        }
+    }
+
     private TicketValidation validateTicket(Ticket ticket, TicketValidationMethod method, User validator) {
         if (TicketStatusEnum.CANCELLED.equals(ticket.getStatus())) {
             throw new InvalidBusinessStateException("This ticket was cancelled.");

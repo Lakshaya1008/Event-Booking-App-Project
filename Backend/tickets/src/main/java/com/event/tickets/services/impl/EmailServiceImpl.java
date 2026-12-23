@@ -121,7 +121,7 @@ public class EmailServiceImpl implements EmailService {
 
     private void send(String toEmail, String toName, String subject, String textContent) {
         if (!emailEnabled) {
-            log.debug("Email disabled — skipping to={}", toEmail);
+            log.debug("Email disabled — skipping: subject={}", subject);
             return;
         }
         try {
@@ -141,13 +141,13 @@ public class EmailServiceImpl implements EmailService {
                     BREVO_API_URL, request, String.class);
 
             if (response.getStatusCode().is2xxSuccessful()) {
-                log.info("Email sent via Brevo: to={}, subject={}", toEmail, subject);
+                log.info("Email sent via Brevo: subject={}", subject);
             } else {
-                log.error("Brevo returned non-2xx: status={}, to={}", response.getStatusCode(), toEmail);
+                log.error("Brevo returned non-2xx: status={}, subject={}", response.getStatusCode(), subject);
             }
         } catch (Exception e) {
             // Never propagate — email failure must not roll back a business operation
-            log.error("Failed to send email via Brevo: to={}, error={}", toEmail, e.getMessage());
+            log.error("Failed to send email via Brevo: subject={}, error={}", subject, e.getClass().getSimpleName());
         }
     }
 }

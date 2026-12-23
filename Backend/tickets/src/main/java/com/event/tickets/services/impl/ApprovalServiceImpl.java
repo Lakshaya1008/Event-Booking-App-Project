@@ -82,7 +82,7 @@ public class ApprovalServiceImpl implements ApprovalService {
         try {
             emailService.sendApprovalEmail(user.getEmail(), user.getName());
         } catch (Exception e) {
-            log.error("Failed to send approval email to {}: {}", user.getEmail(), e.getMessage());
+            log.error("Failed to send approval email to user {}: {}", user.getId(), e.getMessage());
         }
 
         emitApprovalAudit(AuditAction.USER_APPROVED, admin, user,
@@ -127,7 +127,7 @@ public class ApprovalServiceImpl implements ApprovalService {
         try {
             emailService.sendRejectionEmail(user.getEmail(), user.getName(), reason);
         } catch (Exception e) {
-            log.error("Failed to send rejection email to {}: {}", user.getEmail(), e.getMessage());
+            log.error("Failed to send rejection email to user {}: {}", user.getId(), e.getMessage());
         }
 
         emitApprovalAudit(AuditAction.USER_REJECTED, admin, user,
@@ -156,15 +156,15 @@ public class ApprovalServiceImpl implements ApprovalService {
             try {
                 if (user.getApprovalStatus() == ApprovalStatus.APPROVED) {
                     keycloakAdminService.activateUser(user.getId());
-                    log.info("Retry: activated Keycloak user {}", user.getEmail());
+                    log.info("Retry: activated Keycloak user {}", user.getId());
                 } else if (user.getApprovalStatus() == ApprovalStatus.REJECTED) {
                     keycloakAdminService.setUserEnabled(user.getId(), false);
-                    log.info("Retry: disabled Keycloak user {}", user.getEmail());
+                    log.info("Retry: disabled Keycloak user {}", user.getId());
                 }
                 user.setKeycloakSyncPending(false);
                 userRepository.save(user);
             } catch (Exception e) {
-                log.error("Retry failed for user {}: {}", user.getEmail(), e.getMessage());
+                log.error("Retry failed for user {}: {}", user.getId(), e.getMessage());
             }
         }
     }

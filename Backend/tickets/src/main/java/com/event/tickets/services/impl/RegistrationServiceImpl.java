@@ -59,8 +59,8 @@ public class RegistrationServiceImpl implements RegistrationService {
         String normalizedInviteCode = normalizeInviteCode(request.getInviteCode());
         String normalizedEmail = request.getEmail().toLowerCase().trim();
 
-        log.info("Starting registration: email={}, inviteCode={}",
-                normalizedEmail, normalizedInviteCode != null ? "PROVIDED" : "NONE");
+        log.info("Starting registration: inviteCode={}",
+                normalizedInviteCode != null ? "PROVIDED" : "NONE");
 
         emitAuditEvent(null, null, null, AuditAction.REGISTRATION_ATTEMPT,
                 "email=" + normalizedEmail + ",inviteCode=" + (normalizedInviteCode != null ? "PROVIDED" : "NONE"),
@@ -76,7 +76,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             if (userRepository.existsByEmail(normalizedEmail)) {
                 emitAuditEvent(null, null, null, AuditAction.REGISTRATION_FAILED,
                         "email=" + normalizedEmail + ",reason=EMAIL_ALREADY_EXISTS", clientIp, userAgent);
-                throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
+                throw new EmailAlreadyInUseException("Email already in use");
             }
 
             // Step 2: Validate invite code if provided
@@ -98,7 +98,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                 // and rolling back later would delete someone else's account.
                 emitAuditEvent(null, null, null, AuditAction.REGISTRATION_FAILED,
                         "email=" + normalizedEmail + ",reason=KEYCLOAK_ACCOUNT_EXISTS", clientIp, userAgent);
-                throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
+                throw new EmailAlreadyInUseException("Email already in use");
             } else {
                 try {
                     keycloakUserId = keycloakAdminService.createUser(
@@ -147,15 +147,15 @@ public class RegistrationServiceImpl implements RegistrationService {
 
             try {
                 user = userRepository.save(user);
-                log.info("User record created: userId={}, email={}, status={}",
-                        user.getId(), user.getEmail(), initialStatus);
+                log.info("User record created: userId={}, status={}",
+                        user.getId(), initialStatus);
             } catch (DataIntegrityViolationException e) {
                 rollbackKeycloakUser(keycloakUserId);
                 keycloakUserId = null;
                 emitAuditEvent(null, null, null, AuditAction.REGISTRATION_FAILED,
                         "email=" + normalizedEmail + ",reason=EMAIL_RACE_CONDITION", clientIp, userAgent);
-                log.warn("Email duplicate race condition detected: email={}", normalizedEmail);
-                throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
+                log.warn("Email duplicate race condition detected");
+                throw new EmailAlreadyInUseException("Email already in use");
             } catch (Exception e) {
                 rollbackKeycloakUser(keycloakUserId);
                 keycloakUserId = null;
@@ -228,8 +228,8 @@ public class RegistrationServiceImpl implements RegistrationService {
                 response.setInstructions("Log in with your email and password.");
             }
 
-            log.info("Registration completed: email={}, role={}, requiresApproval={}",
-                    user.getEmail(), assignedRole, requiresApproval);
+            log.info("Registration completed: userId={}, role={}, requiresApproval={}",
+                    user.getId(), assignedRole, requiresApproval);
             return response;
 
         } catch (Exception e) {
@@ -268,7 +268,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             return response;
         }
         if (userRepository.existsByEmail(normalizedEmail)) {
-            throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
+            throw new EmailAlreadyInUseException("Email already in use");
         }
 
         boolean privileged = roles != null && roles.stream().anyMatch(r ->
@@ -285,7 +285,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         try {
             userRepository.save(user);
         } catch (DataIntegrityViolationException e) {
-            throw new EmailAlreadyInUseException("Email already in use: " + normalizedEmail);
+            throw new EmailAlreadyInUseException("Email already in use");
         }
         emitAuditEvent(user, user, null, AuditAction.REGISTRATION_SUCCESS,
                 "email=" + normalizedEmail + ",linkedExistingKeycloakAccount=true,requiresApproval=" + privileged,
