@@ -52,3 +52,17 @@ test("10:00 in India is stored as 04:30 UTC, and saving the form keeps the times
   expect(utc("event_start", body.id)).toBe("2027-03-10 05:45");
   expect(utc("event_end", body.id)).toBe("2027-03-10 07:30");
 });
+
+test("a time that the browser's own zone skips is still shown as typed", async ({ page, request }) => {
+  const token = await demoToken(request, "organizer");
+  // 02:30 on 14 March 2027 does not exist on a New York clock
+  const created = await post(request, "/api/v1/events", token, {
+    ...event(`E2E skipped hour ${Date.now()}`),
+    start: "2027-03-14T02:30:00+05:30", end: "2027-03-14T05:00:00+05:30",
+  });
+  expect(created.status()).toBe(201);
+
+  await login(page);
+  await page.goto(`/dashboard/events/update/${(await created.json()).id}`);
+  await expect(page.locator('input[type="time"]').first()).toHaveValue("02:30");
+});

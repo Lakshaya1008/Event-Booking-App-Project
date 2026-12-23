@@ -1,7 +1,7 @@
 -- Every time becomes a moment in UTC. Stored values are read as UTC, which the server has been writing.
 -- Event and discount times typed into the website before this release were India clock times; check those by hand.
-SET lock_timeout = '5s';
-SET statement_timeout = '60s';
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
 
 ALTER TABLE users
     ALTER COLUMN approved_at TYPE timestamptz USING approved_at AT TIME ZONE 'UTC',

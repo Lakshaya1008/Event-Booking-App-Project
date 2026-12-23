@@ -37,7 +37,12 @@ import {
   UpdateTicketTypeRequest,
 } from "@/domain/domain";
 import { createEvent, getEvent, updateEvent, createTicketType, updateTicketType, deleteTicketType } from "@/lib/api";
-import { fromIndiaClock, toIndiaClock } from "@/lib/time";
+import {
+  fromIndiaClock,
+  indiaTimeOfDay,
+  toIndiaClock,
+  toIndiaDay,
+} from "@/lib/time";
 import { format } from "date-fns";
 import {
   AlertCircle,
@@ -187,22 +192,22 @@ const DashboardManageEventPage: React.FC = () => {
         setEventData({
           id: event.id,
           name: event.name,
-          startDate: event.start ? toIndiaClock(event.start) : undefined,
+          startDate: event.start ? toIndiaDay(event.start) : undefined,
           startTime: event.start
-            ? formatTimeFromDate(toIndiaClock(event.start))
+            ? indiaTimeOfDay(event.start)
             : undefined,
-          endDate: event.end ? toIndiaClock(event.end) : undefined,
+          endDate: event.end ? toIndiaDay(event.end) : undefined,
           endTime: event.end
-            ? formatTimeFromDate(toIndiaClock(event.end))
+            ? indiaTimeOfDay(event.end)
             : undefined,
           venueDetails: event.venue,
-          salesStartDate: event.salesStart ? toIndiaClock(event.salesStart) : undefined,
+          salesStartDate: event.salesStart ? toIndiaDay(event.salesStart) : undefined,
           salesStartTime: event.salesStart
-            ? formatTimeFromDate(toIndiaClock(event.salesStart))
+            ? indiaTimeOfDay(event.salesStart)
             : undefined,
-          salesEndDate: event.salesEnd ? toIndiaClock(event.salesEnd) : undefined,
+          salesEndDate: event.salesEnd ? toIndiaDay(event.salesEnd) : undefined,
           salesEndTime: event.salesEnd
-            ? formatTimeFromDate(toIndiaClock(event.salesEnd))
+            ? indiaTimeOfDay(event.salesEnd)
             : undefined,
           status: event.status,
           ticketTypes: event.ticketTypes.map((ticket) => ({
@@ -221,13 +226,6 @@ const DashboardManageEventPage: React.FC = () => {
       fetchEvent();
     }
   }, [id, user, isEditMode, isLoading]);
-
-  const formatTimeFromDate = (date: Date): string => {
-    const hours = date.getHours().toString().padStart(2, "0");
-    const minutes = date.getMinutes().toString().padStart(2, "0");
-    return `${hours}:${minutes}`;
-  };
-
 
   const handleEventUpdateSubmit = async (accessToken: string, id: string) => {
     const ticketTypes: UpdateTicketTypeRequest[] = eventData.ticketTypes.map(
