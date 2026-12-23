@@ -1,0 +1,46 @@
+package com.event.tickets.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
+
+/** Settings outside the Java code that nothing else would notice if someone removed them. */
+@DisplayName("Website headers and the backend health check")
+class LocalStackHardeningTest {
+
+    @Test
+    @DisplayName("the website sends its browser security headers, also with cached files")
+    void websiteSecurityHeaders() throws Exception {
+        String nginx = Files.readString(Path.of("../../Frontend/nginx.conf"));
+
+        assertThat(nginx).contains(
+                "add_header Content-Security-Policy \"default-src 'self';",
+                "frame-ancestors 'none'",
+                "object-src 'none'",
+                "add_header X-Content-Type-Options \"nosniff\" always;",
+                "add_header X-Frame-Options \"DENY\" always;",
+                "add_header Referrer-Policy \"strict-origin-when-cross-origin\" always;",
+                "add_header Permissions-Policy \"camera=(self), microphone=(), geolocation=()\" always;",
+                // without this, a location with its own add_header drops all the headers above
+                "add_header_inherit merge;");
+        assertThat(nginx).doesNotContain("'unsafe-eval'", "script-src 'self' 'unsafe-inline'");
+    }
+
+    @Test
+    @DisplayName("Docker judges the backend by the status code of its health page")
+    void backendHealthCheck() throws Exception {
+        Map<String, Map<String, Map<String, Object>>> compose =
+                new Yaml().load(Files.readString(Path.of("../../docker-compose.yml")));
+        Map<?, ?> healthcheck = (Map<?, ?>) compose.get("services").get("backend").get("healthcheck");
+
+        assertThat((List<?>) healthcheck.get("test")).map(Object::toString)
+                .startsWith("CMD", "curl", "-fsS")
+                .endsWith("http://127.0.0.1:8081/actuator/health");
+    }
+}
