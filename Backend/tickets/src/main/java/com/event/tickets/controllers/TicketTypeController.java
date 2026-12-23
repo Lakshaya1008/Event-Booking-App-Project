@@ -50,8 +50,7 @@ public class TicketTypeController {
     ) {
         UUID userId = parseUserId(jwt);
         List<Ticket> createdTickets = Stages.run("BUY_TICKET",
-                "userId=" + userId + " eventId=" + eventId + " ticketTypeId=" + ticketTypeId
-                        + " quantity=" + request.getQuantity(),
+                "userId=" + userId + " eventId=" + eventId + " ticketTypeId=" + ticketTypeId,
                 () -> ticketTypeService.purchaseTickets(userId, eventId, ticketTypeId, request.getQuantity()));
         List<GetTicketResponseDto> response = createdTickets.stream()
                 .map(ticketMapper::toGetTicketResponseDto)
