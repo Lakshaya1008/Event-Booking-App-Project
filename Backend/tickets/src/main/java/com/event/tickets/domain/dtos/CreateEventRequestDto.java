@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -24,20 +24,20 @@ public class CreateEventRequestDto {
     private String name;
 
     @NotNull(message = "Event start date is required")
-    private LocalDateTime start;
+    private Instant start;
 
     @NotNull(message = "Event end date is required")
-    private LocalDateTime end;
+    private Instant end;
 
     @NotBlank(message = "Venue information is required")
     @Size(max = 500, message = "Venue must not exceed 500 characters")
     private String venue;
 
     /** Optional — if null, tickets are purchasable from event creation. */
-    private LocalDateTime salesStart;
+    private Instant salesStart;
 
     /** Optional — if null, tickets are purchasable until the event starts. */
-    private LocalDateTime salesEnd;
+    private Instant salesEnd;
 
     @Min(value = 1, message = "maxCapacity must be at least 1 if provided")
     private Integer maxCapacity;

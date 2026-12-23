@@ -1,5 +1,6 @@
 package com.event.tickets.services;
 
+import java.time.Duration;
 import com.event.tickets.domain.dtos.RegisterRequestDto;
 import com.event.tickets.domain.dtos.RegisterResponseDto;
 import com.event.tickets.domain.entities.*;
@@ -19,7 +20,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.dao.DataIntegrityViolationException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -488,7 +489,7 @@ class RegistrationServiceImplTest {
         ic.setCode("ABCD-EFGH-IJKL-MNOP");
         ic.setRoleName(roleName);
         ic.setStatus(InviteCodeStatus.PENDING);
-        ic.setExpiresAt(LocalDateTime.now().plusHours(24));
+        ic.setExpiresAt(Instant.now().plus(Duration.ofHours(24)));
         ic.setEvent(event);
         User creator = new User();
         creator.setId(UUID.randomUUID());

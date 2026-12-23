@@ -37,6 +37,7 @@ import {
   UpdateTicketTypeRequest,
 } from "@/domain/domain";
 import { createEvent, getEvent, updateEvent, createTicketType, updateTicketType, deleteTicketType } from "@/lib/api";
+import { fromIndiaClock, toIndiaClock } from "@/lib/time";
 import { format } from "date-fns";
 import {
   AlertCircle,
@@ -89,15 +90,7 @@ const DateTimeSelect: React.FC<DateTimeSelectProperties> = ({
                   if (!selectedDate) {
                     return;
                   }
-                  const displayedYear = selectedDate.getFullYear();
-                  const displayedMonth = selectedDate.getMonth();
-                  const displayedDay = selectedDate.getDate();
-
-                  const correctedDate = new Date(
-                    Date.UTC(displayedYear, displayedMonth, displayedDay),
-                  );
-
-                  setDate(correctedDate);
+                  setDate(selectedDate);
                 }}
                 className="rounded-md border shadow"
               />
@@ -194,22 +187,22 @@ const DashboardManageEventPage: React.FC = () => {
         setEventData({
           id: event.id,
           name: event.name,
-          startDate: event.start,
+          startDate: event.start ? toIndiaClock(event.start) : undefined,
           startTime: event.start
-            ? formatTimeFromDate(new Date(event.start))
+            ? formatTimeFromDate(toIndiaClock(event.start))
             : undefined,
-          endDate: event.end,
+          endDate: event.end ? toIndiaClock(event.end) : undefined,
           endTime: event.end
-            ? formatTimeFromDate(new Date(event.end))
+            ? formatTimeFromDate(toIndiaClock(event.end))
             : undefined,
           venueDetails: event.venue,
-          salesStartDate: event.salesStart,
+          salesStartDate: event.salesStart ? toIndiaClock(event.salesStart) : undefined,
           salesStartTime: event.salesStart
-            ? formatTimeFromDate(new Date(event.salesStart))
+            ? formatTimeFromDate(toIndiaClock(event.salesStart))
             : undefined,
-          salesEndDate: event.salesEnd,
+          salesEndDate: event.salesEnd ? toIndiaClock(event.salesEnd) : undefined,
           salesEndTime: event.salesEnd
-            ? formatTimeFromDate(new Date(event.salesEnd))
+            ? formatTimeFromDate(toIndiaClock(event.salesEnd))
             : undefined,
           status: event.status,
           ticketTypes: event.ticketTypes.map((ticket) => ({
@@ -235,30 +228,6 @@ const DashboardManageEventPage: React.FC = () => {
     return `${hours}:${minutes}`;
   };
 
-  const combineDateTime = (date: Date, time: string): Date => {
-    const [hours, minutes] = time
-      .split(":")
-      .map((num) => Number.parseInt(num, 10));
-
-    const combinedDateTime = new Date(date);
-    combinedDateTime.setHours(hours);
-    combinedDateTime.setMinutes(minutes);
-    combinedDateTime.setSeconds(0);
-
-    const utcResult = new Date(
-      Date.UTC(
-        combinedDateTime.getFullYear(),
-        combinedDateTime.getMonth(),
-        combinedDateTime.getDate(),
-        hours,
-        minutes,
-        0,
-        0,
-      ),
-    );
-
-    return utcResult;
-  };
 
   const handleEventUpdateSubmit = async (accessToken: string, id: string) => {
     const ticketTypes: UpdateTicketTypeRequest[] = eventData.ticketTypes.map(
@@ -278,20 +247,20 @@ const DashboardManageEventPage: React.FC = () => {
       name: eventData.name,
       start:
         eventData.startDate && eventData.startTime
-          ? combineDateTime(eventData.startDate, eventData.startTime)
+          ? fromIndiaClock(eventData.startDate, eventData.startTime)
           : undefined,
       end:
         eventData.endDate && eventData.endTime
-          ? combineDateTime(eventData.endDate, eventData.endTime)
+          ? fromIndiaClock(eventData.endDate, eventData.endTime)
           : undefined,
       venue: eventData.venueDetails,
       salesStart:
         eventData.salesStartDate && eventData.salesStartTime
-          ? combineDateTime(eventData.salesStartDate, eventData.salesStartTime)
+          ? fromIndiaClock(eventData.salesStartDate, eventData.salesStartTime)
           : undefined,
       salesEnd:
         eventData.salesEndDate && eventData.salesEndTime
-          ? combineDateTime(eventData.salesEndDate, eventData.salesEndTime)
+          ? fromIndiaClock(eventData.salesEndDate, eventData.salesEndTime)
           : undefined,
       status: eventData.status,
       ticketTypes: ticketTypes,
@@ -327,20 +296,20 @@ const DashboardManageEventPage: React.FC = () => {
       name: eventData.name,
       start:
         eventData.startDate && eventData.startTime
-          ? combineDateTime(eventData.startDate, eventData.startTime)
+          ? fromIndiaClock(eventData.startDate, eventData.startTime)
           : undefined,
       end:
         eventData.endDate && eventData.endTime
-          ? combineDateTime(eventData.endDate, eventData.endTime)
+          ? fromIndiaClock(eventData.endDate, eventData.endTime)
           : undefined,
       venue: eventData.venueDetails,
       salesStart:
         eventData.salesStartDate && eventData.salesStartTime
-          ? combineDateTime(eventData.salesStartDate, eventData.salesStartTime)
+          ? fromIndiaClock(eventData.salesStartDate, eventData.salesStartTime)
           : undefined,
       salesEnd:
         eventData.salesEndDate && eventData.salesEndTime
-          ? combineDateTime(eventData.salesEndDate, eventData.salesEndTime)
+          ? fromIndiaClock(eventData.salesEndDate, eventData.salesEndTime)
           : undefined,
       status: eventData.status,
       ticketTypes: ticketTypes,
@@ -509,12 +478,12 @@ const DashboardManageEventPage: React.FC = () => {
               )}
               {eventData.createdAt && (
                 <p className="text-sm text-gray-400">
-                  Created At: {format(eventData.createdAt, "PPP")}
+                  Created At: {format(toIndiaClock(eventData.createdAt), "PPP")}
                 </p>
               )}
               {eventData.updatedAt && (
                 <p className="text-sm text-gray-400">
-                  Updated At: {format(eventData.updatedAt, "PPP")}
+                  Updated At: {format(toIndiaClock(eventData.updatedAt), "PPP")}
                 </p>
               )}
             </>

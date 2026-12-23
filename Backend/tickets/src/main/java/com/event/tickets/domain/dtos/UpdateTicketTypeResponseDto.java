@@ -1,7 +1,7 @@
 package com.event.tickets.domain.dtos;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -16,6 +16,6 @@ public class UpdateTicketTypeResponseDto {
     private BigDecimal price;
     private String description;
     private Integer totalAvailable;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 }

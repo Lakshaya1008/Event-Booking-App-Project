@@ -23,7 +23,7 @@ import com.event.tickets.services.KeycloakAdminService;
 import com.event.tickets.services.RegistrationService;
 import com.event.tickets.services.SystemUserProvider;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -142,7 +142,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             user.setApprovalStatus(initialStatus);
 
             if (!requiresApproval) {
-                user.setApprovedAt(LocalDateTime.now());
+                user.setApprovedAt(Instant.now());
             }
 
             try {
@@ -195,7 +195,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             if (inviteCode != null) {
                 inviteCode.setStatus(InviteCodeStatus.REDEEMED);
                 inviteCode.setRedeemedBy(user);
-                inviteCode.setRedeemedAt(LocalDateTime.now());
+                inviteCode.setRedeemedAt(Instant.now());
                 inviteCodeRepository.save(inviteCode);
                 log.info("Invite redeemed: inviteId={}", inviteCode.getId());
             }
@@ -280,7 +280,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         user.setName(name != null && !name.isBlank() ? name : normalizedEmail);
         user.setApprovalStatus(privileged ? ApprovalStatus.PENDING : ApprovalStatus.APPROVED);
         if (!privileged) {
-            user.setApprovedAt(LocalDateTime.now());
+            user.setApprovedAt(Instant.now());
         }
         try {
             userRepository.save(user);

@@ -1,7 +1,7 @@
 package com.event.tickets.repositories;
 
 import com.event.tickets.domain.entities.Discount;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,7 +22,7 @@ public interface DiscountRepository extends JpaRepository<Discount, UUID> {
       """)
     Optional<Discount> findActiveDiscount(
             @Param("ticketTypeId") UUID ticketTypeId,
-            @Param("now") LocalDateTime now
+            @Param("now") Instant now
     );
 
     @Query("""
@@ -43,7 +43,7 @@ public interface DiscountRepository extends JpaRepository<Discount, UUID> {
       """)
     List<Discount> findActiveDiscountsByEventId(
             @Param("eventId") UUID eventId,
-            @Param("now") LocalDateTime now
+            @Param("now") Instant now
     );
 
     @Query("""
@@ -54,7 +54,7 @@ public interface DiscountRepository extends JpaRepository<Discount, UUID> {
       """)
     boolean existsActiveDiscountForTicketType(
             @Param("ticketTypeId") UUID ticketTypeId,
-            @Param("now") LocalDateTime now
+            @Param("now") Instant now
     );
 
     /** Same as above, ignoring the discount being updated. */
@@ -67,7 +67,7 @@ public interface DiscountRepository extends JpaRepository<Discount, UUID> {
       """)
     boolean existsOtherActiveDiscountForTicketType(
             @Param("ticketTypeId") UUID ticketTypeId,
-            @Param("now") LocalDateTime now,
+            @Param("now") Instant now,
             @Param("excludedId") UUID excludedId
     );
 

@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Data
@@ -34,16 +34,16 @@ public class UserApprovalDto {
     private List<String> roles;
 
     /** When the user account was created (registration timestamp). */
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     /** Reason provided when the account was rejected. Null if not rejected. */
     private String rejectionReason;
 
     /** Timestamp when the account was approved. Only set for APPROVED status. */
-    private LocalDateTime approvedAt;
+    private Instant approvedAt;
 
     /** Timestamp when the account was rejected. Only set for REJECTED status. */
-    private LocalDateTime rejectedAt;
+    private Instant rejectedAt;
 
     /** Name of the admin who reviewed (approved or rejected) this account. */
     private String approvedByName;

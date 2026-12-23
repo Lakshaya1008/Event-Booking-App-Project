@@ -1,5 +1,6 @@
 package com.event.tickets.services.impl;
 
+import com.event.tickets.util.IndiaTime;
 import com.event.tickets.exceptions.TicketLimitReachedException;
 import com.event.tickets.util.Stages;
 import com.event.tickets.domain.CreateTicketTypeRequest;
@@ -31,7 +32,7 @@ import com.event.tickets.services.QrCodeService;
 import com.event.tickets.services.SystemUserProvider;
 import com.event.tickets.services.TicketTypeService;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -136,16 +137,16 @@ public class TicketTypeServiceImpl implements TicketTypeService {
         }
 
         // Sales window check
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         if (event.getSalesStart() != null && now.isBefore(event.getSalesStart())) {
             auditPurchaseFailure(userId, event, "SALES_NOT_STARTED", clientIp, userAgent);
             throw new InvalidBusinessStateException(
-                    String.format("Sales have not started yet. Sales open at %s.", event.getSalesStart()));
+                    String.format("Sales have not started yet. Sales open at %s.", IndiaTime.format(event.getSalesStart())));
         }
         if (event.getSalesEnd() != null && now.isAfter(event.getSalesEnd())) {
             auditPurchaseFailure(userId, event, "SALES_CLOSED", clientIp, userAgent);
             throw new InvalidBusinessStateException(
-                    String.format("Sales have closed. Sales ended at %s.", event.getSalesEnd()));
+                    String.format("Sales have closed. Sales ended at %s.", IndiaTime.format(event.getSalesEnd())));
         }
 
         // Per-type capacity check (COUNT query — no entity loading)

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -28,17 +28,17 @@ public class UpdateEventRequestDto {
     @Size(max = 200, message = "Event name must not exceed 200 characters")
     private String name;
 
-    private LocalDateTime start;
+    private Instant start;
 
-    private LocalDateTime end;
+    private Instant end;
 
     @NotBlank(message = "Venue information is required")
     @Size(max = 500, message = "Venue must not exceed 500 characters")
     private String venue;
 
-    private LocalDateTime salesStart;
+    private Instant salesStart;
 
-    private LocalDateTime salesEnd;
+    private Instant salesEnd;
 
     @NotNull(message = "Event status must be provided")
     private EventStatusEnum status;

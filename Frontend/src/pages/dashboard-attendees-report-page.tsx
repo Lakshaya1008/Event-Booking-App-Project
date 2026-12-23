@@ -1,3 +1,5 @@
+import { format } from "date-fns";
+import { toIndiaClock } from "@/lib/time";
 import NavBar from "@/components/nav-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,7 +79,7 @@ const DashboardAttendeesReportPage: React.FC = () => {
                       <p className="text-sm text-gray-300">{a.attendeeEmail}</p>
                     </div>
                     <div className="text-sm text-gray-300">Type: {a.ticketType} | Status: {a.ticketStatus}</div>
-                    <div className="text-sm text-gray-300">Purchased: {a.purchaseDate}</div>
+                    <div className="text-sm text-gray-300">Purchased: {a.purchaseDate && format(toIndiaClock(a.purchaseDate), "PPP 'at' p")}</div>
                     <div className="text-sm text-gray-300">Validations: {a.validationCount}</div>
                   </div>
                 ))}

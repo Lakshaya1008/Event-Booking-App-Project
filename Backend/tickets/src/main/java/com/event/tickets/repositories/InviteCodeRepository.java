@@ -3,7 +3,7 @@ package com.event.tickets.repositories;
 import com.event.tickets.domain.entities.InviteCode;
 import com.event.tickets.domain.entities.InviteCodeStatus;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -71,7 +71,7 @@ public interface InviteCodeRepository extends JpaRepository<InviteCode, UUID> {
    * @return List of expired invite codes
    */
   @Query("SELECT ic FROM InviteCode ic WHERE ic.status = 'PENDING' AND ic.expiresAt < :now")
-  List<InviteCode> findExpiredCodes(LocalDateTime now);
+  List<InviteCode> findExpiredCodes(Instant now);
 
   /**
    * Marks expired codes as EXPIRED in bulk.
@@ -81,7 +81,7 @@ public interface InviteCodeRepository extends JpaRepository<InviteCode, UUID> {
    */
   @Modifying
   @Query("UPDATE InviteCode ic SET ic.status = 'EXPIRED' WHERE ic.status = 'PENDING' AND ic.expiresAt < :now")
-  int markExpiredCodes(LocalDateTime now);
+  int markExpiredCodes(Instant now);
 
   /**
    * Checks if a code string already exists.

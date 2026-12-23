@@ -25,7 +25,7 @@ import com.event.tickets.services.EventCancellationNotifier;
 import com.event.tickets.services.EventService;
 import com.event.tickets.services.SystemUserProvider;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -196,7 +196,7 @@ public class EventServiceImpl implements EventService {
                 event.getSalesStart(), event.getSalesEnd(), false);
 
         if (event.getSalesEnd() != null
-                && event.getSalesEnd().isBefore(LocalDateTime.now())
+                && event.getSalesEnd().isBefore(Instant.now())
                 && ticketRepository.countActiveTicketsByEventId(id, TicketStatusEnum.CANCELLED) > 0) {
             throw new InvalidBusinessStateException(
                     "Cannot set salesEnd to a past date when active tickets have already been sold.");
@@ -234,9 +234,8 @@ public class EventServiceImpl implements EventService {
 
         existingEvent.getTicketTypes().removeIf(tt -> {
             if (requestIds.contains(tt.getId())) return false;
-            long activeSoldForType = tt.getTickets().stream()
-                    .filter(t -> !TicketStatusEnum.CANCELLED.equals(t.getStatus()))
-                    .count();
+            long activeSoldForType = ticketRepository.countActiveByTicketTypeId(
+                    tt.getId(), TicketStatusEnum.CANCELLED);
             if (activeSoldForType > 0) {
                 throw new InvalidBusinessStateException(String.format(
                         "Cannot remove ticket type '%s' — %d active ticket(s) already sold. " +
@@ -472,7 +471,7 @@ public class EventServiceImpl implements EventService {
     @Transactional
     public void autoCompleteExpiredEvents() {
         List<Event> toComplete = eventRepository
-                .findByStatusAndEndBefore(EventStatusEnum.PUBLISHED, LocalDateTime.now());
+                .findByStatusAndEndBefore(EventStatusEnum.PUBLISHED, Instant.now());
 
         if (toComplete.isEmpty()) return;
 
@@ -491,10 +490,10 @@ public class EventServiceImpl implements EventService {
 
     // ── PRIVATE HELPERS ───────────────────────────────────────────────────────
 
-    private void validateDateOrdering(LocalDateTime start, LocalDateTime end,
-                                      LocalDateTime salesStart, LocalDateTime salesEnd,
+    private void validateDateOrdering(Instant start, Instant end,
+                                      Instant salesStart, Instant salesEnd,
                                       boolean isCreate) {
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
 
         if (isCreate) {
             if (salesStart != null && salesStart.isBefore(now))

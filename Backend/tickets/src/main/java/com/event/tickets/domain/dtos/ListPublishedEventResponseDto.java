@@ -1,7 +1,7 @@
 package com.event.tickets.domain.dtos;
 
 import com.event.tickets.domain.entities.EventStatusEnum;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -14,13 +14,13 @@ public class ListPublishedEventResponseDto {
 
     private UUID id;
     private String name;
-    private LocalDateTime start;
-    private LocalDateTime end;
+    private Instant start;
+    private Instant end;
     private String venue;
 
-    private LocalDateTime salesStart;
+    private Instant salesStart;
 
-    private LocalDateTime salesEnd;
+    private Instant salesEnd;
 
     private boolean salesOpen;
 }

@@ -13,7 +13,7 @@ import com.event.tickets.services.ApprovalService;
 import com.event.tickets.services.AuditLogService;
 import com.event.tickets.services.EmailService;
 import com.event.tickets.services.KeycloakAdminService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -74,7 +74,7 @@ public class ApprovalServiceImpl implements ApprovalService {
         }
 
         user.setApprovalStatus(ApprovalStatus.APPROVED);
-        user.setApprovedAt(LocalDateTime.now());
+        user.setApprovedAt(Instant.now());
         user.setApprovedBy(admin);
         user.setKeycloakSyncPending(false);
         userRepository.save(user);
@@ -108,7 +108,7 @@ public class ApprovalServiceImpl implements ApprovalService {
                         String.format("Admin user with ID '%s' not found", adminId)));
 
         user.setApprovalStatus(ApprovalStatus.REJECTED);
-        user.setRejectedAt(LocalDateTime.now());
+        user.setRejectedAt(Instant.now());
         user.setRejectionReason(reason);
         user.setKeycloakSyncPending(true);
         userRepository.save(user);

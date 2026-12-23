@@ -18,7 +18,7 @@ import com.event.tickets.services.EventService;
 import com.event.tickets.services.KeycloakAdminService;
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -55,10 +55,10 @@ class EventDeletePostgresTest extends PostgresIntegrationTest {
         CreateEventRequest request = new CreateEventRequest();
         request.setName("Delete me");
         request.setVenue("Hall");
-        request.setStart(LocalDateTime.now().plusDays(10));
-        request.setEnd(LocalDateTime.now().plusDays(10).plusHours(3));
-        request.setSalesStart(LocalDateTime.now().plusDays(1));
-        request.setSalesEnd(LocalDateTime.now().plusDays(9));
+        request.setStart(Instant.now().plus(Duration.ofDays(10)));
+        request.setEnd(Instant.now().plus(Duration.ofDays(10)).plus(Duration.ofHours(3)));
+        request.setSalesStart(Instant.now().plus(Duration.ofDays(1)));
+        request.setSalesEnd(Instant.now().plus(Duration.ofDays(9)));
         request.setTicketTypes(List.of(type));
 
         Event event = eventService.createEvent(organizer.getId(), request);

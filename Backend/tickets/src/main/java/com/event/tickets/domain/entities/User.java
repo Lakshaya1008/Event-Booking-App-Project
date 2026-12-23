@@ -13,7 +13,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -54,10 +54,10 @@ public class User {
      * Only set when status transitions to APPROVED.
      */
     @Column(name = "approved_at")
-    private LocalDateTime approvedAt;
+    private Instant approvedAt;
 
     @Column(name = "rejected_at")
-    private LocalDateTime rejectedAt;
+    private Instant rejectedAt;
 
     /**
      * Reference to the admin user who reviewed this account.
@@ -100,11 +100,11 @@ public class User {
 
     @CreatedDate
     @Column(name = "created_at", updatable = false, nullable = true)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @LastModifiedDate
     @Column(name = "updated_at", nullable = true)
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     @Override
     public boolean equals(Object o) {

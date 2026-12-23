@@ -2,7 +2,7 @@ package com.event.tickets.domain.dtos;
 
 import com.event.tickets.domain.entities.TicketStatusEnum;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -21,6 +21,6 @@ public class GetTicketResponseDto {
     private String description;
     private String eventName;
     private String eventVenue;
-    private LocalDateTime eventStart;
-    private LocalDateTime eventEnd;
+    private Instant eventStart;
+    private Instant eventEnd;
 }

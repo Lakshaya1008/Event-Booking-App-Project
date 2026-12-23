@@ -20,7 +20,7 @@ import com.event.tickets.domain.dtos.UpdateTicketTypeRequestDto;
 import com.event.tickets.domain.dtos.UpdateTicketTypeResponseDto;
 import com.event.tickets.domain.entities.Event;
 import com.event.tickets.domain.entities.TicketType;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -72,8 +72,8 @@ public interface EventMapper {
         dto.setSalesOpen(isSalesOpen(event.getSalesStart(), event.getSalesEnd()));
     }
 
-    private boolean isSalesOpen(LocalDateTime salesStart, LocalDateTime salesEnd) {
-        LocalDateTime now = LocalDateTime.now();
+    private boolean isSalesOpen(Instant salesStart, Instant salesEnd) {
+        Instant now = Instant.now();
         boolean started = salesStart == null || !now.isBefore(salesStart);
         boolean notEnded = salesEnd == null || now.isBefore(salesEnd);
         return started && notEnded;

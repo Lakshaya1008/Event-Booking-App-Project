@@ -1,5 +1,6 @@
 package com.event.tickets.services;
 
+import java.time.Duration;
 import com.event.tickets.domain.CreateEventRequest;
 import com.event.tickets.domain.CreateTicketTypeRequest;
 import com.event.tickets.domain.UpdateEventRequest;
@@ -20,7 +21,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
@@ -107,8 +108,8 @@ class EventServiceImplTest {
             CreateEventRequest req = new CreateEventRequest();
             req.setName("New Event");
             req.setVenue("Grand Hall");
-            req.setStart(LocalDateTime.now().plusDays(10));
-            req.setEnd(LocalDateTime.now().plusDays(11));
+            req.setStart(Instant.now().plus(Duration.ofDays(10)));
+            req.setEnd(Instant.now().plus(Duration.ofDays(11)));
             req.setStatus(null); // service sets DRAFT
             CreateTicketTypeRequest tt = new CreateTicketTypeRequest();
             tt.setName("General");
@@ -319,10 +320,10 @@ class EventServiceImplTest {
         @DisplayName("marks PUBLISHED events with past end date as COMPLETED")
         void marksExpiredEventsAsCompleted() {
             event.setStatus(EventStatusEnum.PUBLISHED);
-            event.setEnd(LocalDateTime.now().minusDays(1));
+            event.setEnd(Instant.now().minus(Duration.ofDays(1)));
 
             when(eventRepository.findByStatusAndEndBefore(
-                    eq(EventStatusEnum.PUBLISHED), any(LocalDateTime.class)))
+                    eq(EventStatusEnum.PUBLISHED), any(Instant.class)))
                     .thenReturn(List.of(event));
             when(eventRepository.save(any())).thenReturn(event);
 
@@ -389,8 +390,8 @@ class EventServiceImplTest {
             when(userRepository.findById(organizerId)).thenReturn(Optional.of(organizer));
 
             CreateEventRequest req = buildCreateRequest();
-            req.setStart(LocalDateTime.now().minusDays(1));
-            req.setEnd(LocalDateTime.now().plusDays(1));
+            req.setStart(Instant.now().minus(Duration.ofDays(1)));
+            req.setEnd(Instant.now().plus(Duration.ofDays(1)));
 
             assertThatThrownBy(() -> service.createEvent(organizerId, req))
                     .isInstanceOf(InvalidBusinessStateException.class)
@@ -402,8 +403,8 @@ class EventServiceImplTest {
             req.setName("New Event");
             req.setVenue("Grand Hall");
             req.setStatus(null);
-            req.setStart(LocalDateTime.now().plusDays(10));
-            req.setEnd(LocalDateTime.now().plusDays(11));
+            req.setStart(Instant.now().plus(Duration.ofDays(10)));
+            req.setEnd(Instant.now().plus(Duration.ofDays(11)));
             CreateTicketTypeRequest tt = new CreateTicketTypeRequest();
             tt.setName("General");
             tt.setPrice(new BigDecimal("50.00"));
@@ -442,8 +443,8 @@ class EventServiceImplTest {
             when(userRepository.findById(organizerId)).thenReturn(Optional.of(organizer));
 
             UpdateEventRequest req = buildRequest();
-            req.setSalesStart(LocalDateTime.now().minusDays(3));
-            req.setSalesEnd(LocalDateTime.now().plusDays(5));
+            req.setSalesStart(Instant.now().minus(Duration.ofDays(3)));
+            req.setSalesEnd(Instant.now().plus(Duration.ofDays(5)));
 
             assertThatCode(() -> service.updateEventForOrganizer(organizerId, eventId, req))
                     .doesNotThrowAnyException();
@@ -472,8 +473,8 @@ class EventServiceImplTest {
             when(ticketRepository.countActiveTicketsByEventId(eventId, TicketStatusEnum.CANCELLED)).thenReturn(0);
 
             UpdateEventRequest req = buildRequest();
-            req.setStart(LocalDateTime.now().plusDays(5));
-            req.setEnd(LocalDateTime.now().plusDays(2)); // before start
+            req.setStart(Instant.now().plus(Duration.ofDays(5)));
+            req.setEnd(Instant.now().plus(Duration.ofDays(2))); // before start
 
             assertThatThrownBy(() -> service.updateEventForOrganizer(organizerId, eventId, req))
                     .isInstanceOf(InvalidBusinessStateException.class)

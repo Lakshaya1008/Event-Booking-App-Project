@@ -1,5 +1,6 @@
 package com.event.tickets.integration;
 
+import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -28,7 +29,7 @@ import com.event.tickets.services.EmailService;
 import com.event.tickets.services.KeycloakAdminService;
 import com.event.tickets.services.QrCodeService;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,8 +101,8 @@ class Phase1ApiTest {
         e.setName("Concert " + UUID.randomUUID());
         e.setVenue("Hall");
         e.setStatus(EventStatusEnum.PUBLISHED);
-        e.setStart(LocalDateTime.now().plusDays(10));
-        e.setEnd(LocalDateTime.now().plusDays(11));
+        e.setStart(Instant.now().plus(Duration.ofDays(10)));
+        e.setEnd(Instant.now().plus(Duration.ofDays(11)));
         e.setOrganizer(owner);
         e.setMaxCapacity(500);
         return eventRepository.save(e);
@@ -228,8 +229,8 @@ class Phase1ApiTest {
     // ── discounts (fix 8) ─────────────────────────────────────────────────────
 
     private String discountBody() {
-        return "{\"discountType\":\"PERCENTAGE\",\"value\":10,\"validFrom\":\"" + LocalDateTime.now().plusHours(1)
-                + "\",\"validTo\":\"" + LocalDateTime.now().plusDays(5) + "\"}";
+        return "{\"discountType\":\"PERCENTAGE\",\"value\":10,\"validFrom\":\"" + Instant.now().plus(Duration.ofHours(1))
+                + "\",\"validTo\":\"" + Instant.now().plus(Duration.ofDays(5)) + "\"}";
     }
 
     @Test

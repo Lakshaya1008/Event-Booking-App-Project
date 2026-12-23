@@ -1,5 +1,6 @@
 package com.event.tickets.integration;
 
+import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -27,7 +28,7 @@ import com.event.tickets.services.QrCodeService;
 import com.event.tickets.services.TicketTypeService;
 import com.event.tickets.services.TicketValidationService;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -100,8 +101,8 @@ class ConcurrencyPostgresTest extends PostgresIntegrationTest {
         event.setName("Concert " + UUID.randomUUID());
         event.setVenue("Hall");
         event.setStatus(EventStatusEnum.PUBLISHED);
-        event.setStart(LocalDateTime.now().plusDays(10));
-        event.setEnd(LocalDateTime.now().plusDays(11));
+        event.setStart(Instant.now().plus(Duration.ofDays(10)));
+        event.setEnd(Instant.now().plus(Duration.ofDays(11)));
         event.setOrganizer(organizer);
         event.setMaxCapacity(maxCapacity);
         return eventRepository.save(event);

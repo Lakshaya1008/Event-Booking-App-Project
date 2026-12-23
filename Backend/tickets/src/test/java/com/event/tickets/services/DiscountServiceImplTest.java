@@ -1,5 +1,6 @@
 package com.event.tickets.services;
 
+import java.time.Duration;
 import com.event.tickets.domain.dtos.CreateDiscountRequestDto;
 import com.event.tickets.domain.entities.*;
 import com.event.tickets.exceptions.*;
@@ -18,7 +19,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -84,8 +85,8 @@ class DiscountServiceImplTest {
                 .ticketType(ticketType)
                 .discountType(DiscountType.PERCENTAGE)
                 .value(new BigDecimal("20"))
-                .validFrom(LocalDateTime.now().minusDays(1))
-                .validTo(LocalDateTime.now().plusDays(30))
+                .validFrom(Instant.now().minus(Duration.ofDays(1)))
+                .validTo(Instant.now().plus(Duration.ofDays(30)))
                 .active(true)
                 .build();
 
@@ -122,8 +123,8 @@ class DiscountServiceImplTest {
         CreateDiscountRequestDto req = new CreateDiscountRequestDto();
         req.setDiscountType(DiscountType.PERCENTAGE);
         req.setValue(new BigDecimal("10"));
-        req.setValidFrom(LocalDateTime.now().plusHours(1));
-        req.setValidTo(LocalDateTime.now().plusDays(30));
+        req.setValidFrom(Instant.now().plus(Duration.ofHours(1)));
+        req.setValidTo(Instant.now().plus(Duration.ofDays(30)));
         req.setActive(active);
         return req;
     }
@@ -138,12 +139,12 @@ class DiscountServiceImplTest {
         @DisplayName("FIX #6 — allows new discount when existing one is expired (active=true but validTo past)")
         void allowsNewDiscountWhenExistingIsExpired() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(discountRepository.existsActiveDiscountForTicketType(eq(ticketTypeId), any(LocalDateTime.class)))
+            when(discountRepository.existsActiveDiscountForTicketType(eq(ticketTypeId), any(Instant.class)))
                     .thenReturn(false);
             when(discountRepository.save(any())).thenAnswer(inv -> {
                 Discount d = inv.getArgument(0);
                 d.setId(UUID.randomUUID());
-                d.setCreatedAt(LocalDateTime.now());
+                d.setCreatedAt(Instant.now());
                 return d;
             });
 
@@ -155,7 +156,7 @@ class DiscountServiceImplTest {
         @DisplayName("throws DiscountAlreadyExistsException when active discount exists")
         void throwsWhenActiveDiscountExists() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
-            when(discountRepository.existsActiveDiscountForTicketType(eq(ticketTypeId), any(LocalDateTime.class)))
+            when(discountRepository.existsActiveDiscountForTicketType(eq(ticketTypeId), any(Instant.class)))
                     .thenReturn(true);
 
             assertThatThrownBy(() -> service.createDiscount(organizerId, eventId, ticketTypeId, buildRequest(true)))
@@ -169,8 +170,8 @@ class DiscountServiceImplTest {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
 
             CreateDiscountRequestDto req = buildRequest(true);
-            req.setValidFrom(LocalDateTime.now().minusDays(3));
-            req.setValidTo(LocalDateTime.now().plusDays(30));
+            req.setValidFrom(Instant.now().minus(Duration.ofDays(3)));
+            req.setValidTo(Instant.now().plus(Duration.ofDays(30)));
 
             assertThatThrownBy(() -> service.createDiscount(organizerId, eventId, ticketTypeId, req))
                     .isInstanceOf(InvalidInputException.class)
@@ -185,8 +186,8 @@ class DiscountServiceImplTest {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
 
             CreateDiscountRequestDto req = buildRequest(true);
-            req.setValidFrom(LocalDateTime.now().plusDays(10));
-            req.setValidTo(LocalDateTime.now().plusDays(1));
+            req.setValidFrom(Instant.now().plus(Duration.ofDays(10)));
+            req.setValidTo(Instant.now().plus(Duration.ofDays(1)));
 
             assertThatThrownBy(() -> service.createDiscount(organizerId, eventId, ticketTypeId, req))
                     .isInstanceOf(InvalidInputException.class)
@@ -208,22 +209,22 @@ class DiscountServiceImplTest {
         }
 
         @Test
-        @DisplayName("passes LocalDateTime.now() to existsActiveDiscountForTicketType")
+        @DisplayName("passes Instant.now() to existsActiveDiscountForTicketType")
         void passesNowToRepository() {
             doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
             when(discountRepository.existsActiveDiscountForTicketType(any(), any())).thenReturn(false);
             when(discountRepository.save(any())).thenAnswer(inv -> {
                 Discount d = inv.getArgument(0);
                 d.setId(UUID.randomUUID());
-                d.setCreatedAt(LocalDateTime.now());
+                d.setCreatedAt(Instant.now());
                 return d;
             });
 
-            LocalDateTime before = LocalDateTime.now().minusSeconds(1);
+            Instant before = Instant.now().minusSeconds(1);
             service.createDiscount(organizerId, eventId, ticketTypeId, buildRequest(true));
-            LocalDateTime after = LocalDateTime.now().plusSeconds(1);
+            Instant after = Instant.now().plusSeconds(1);
 
-            ArgumentCaptor<LocalDateTime> nowCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
+            ArgumentCaptor<Instant> nowCaptor = ArgumentCaptor.forClass(Instant.class);
             verify(discountRepository).existsActiveDiscountForTicketType(eq(ticketTypeId), nowCaptor.capture());
             assertThat(nowCaptor.getValue()).isAfter(before).isBefore(after);
         }
@@ -239,8 +240,8 @@ class DiscountServiceImplTest {
             CreateDiscountRequestDto req = new CreateDiscountRequestDto();
             req.setDiscountType(type);
             req.setValue(value);
-            req.setValidFrom(LocalDateTime.now().minusDays(1)); // past OK on update
-            req.setValidTo(LocalDateTime.now().plusDays(30));
+            req.setValidFrom(Instant.now().minus(Duration.ofDays(1))); // past OK on update
+            req.setValidTo(Instant.now().plus(Duration.ofDays(30)));
             req.setActive(true);
             return req;
         }
@@ -346,7 +347,7 @@ class DiscountServiceImplTest {
             when(discountRepository.save(any())).thenReturn(existingDiscount);
 
             CreateDiscountRequestDto req = buildUpdateRequest(DiscountType.PERCENTAGE, new BigDecimal("20"));
-            req.setValidFrom(LocalDateTime.now().minusDays(5)); // past — allowed on update
+            req.setValidFrom(Instant.now().minus(Duration.ofDays(5))); // past — allowed on update
 
             assertThatCode(() ->
                     service.updateDiscount(organizerId, eventId, ticketTypeId, discountId, req))
@@ -361,7 +362,7 @@ class DiscountServiceImplTest {
             when(discountRepository.findById(discountId)).thenReturn(Optional.of(existingDiscount));
             when(ticketRepository.countDiscountedActiveByTicketTypeId(ticketTypeId, TicketStatusEnum.CANCELLED, BigDecimal.ZERO))
                     .thenReturn(0);
-            when(discountRepository.existsOtherActiveDiscountForTicketType(eq(ticketTypeId), any(LocalDateTime.class), eq(discountId)))
+            when(discountRepository.existsOtherActiveDiscountForTicketType(eq(ticketTypeId), any(Instant.class), eq(discountId)))
                     .thenReturn(true);
 
             CreateDiscountRequestDto req = buildUpdateRequest(DiscountType.PERCENTAGE, new BigDecimal("20"));
