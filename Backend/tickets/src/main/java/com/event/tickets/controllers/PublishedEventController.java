@@ -1,5 +1,6 @@
 package com.event.tickets.controllers;
 
+import com.event.tickets.exceptions.EventNotFoundException;
 import com.event.tickets.config.SortableBy;
 import com.event.tickets.domain.dtos.GetPublishedEventDetailsResponseDto;
 import com.event.tickets.domain.dtos.ListPublishedEventResponseDto;
@@ -52,6 +53,6 @@ public class PublishedEventController {
         return eventService.getPublishedEvent(eventId)
                 .map(eventMapper::toGetPublishedEventDetailsResponseDto)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(EventNotFoundException::new);
     }
 }

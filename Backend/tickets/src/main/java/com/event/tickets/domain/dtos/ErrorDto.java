@@ -1,30 +1,26 @@
 package com.event.tickets.domain.dtos;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-import java.time.LocalDateTime;
+import com.event.tickets.exceptions.ErrorCode;
+import com.event.tickets.util.RequestIds;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
+import org.slf4j.MDC;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
-public class ErrorDto {
-    private String error;
-    private String message;
-    private int statusCode;
-    private String statusDescription;
-    private String timestamp;
-    private String path;
+/** The one shape of every API error (served as application/problem+json). */
+@JsonInclude(JsonInclude.Include.NON_EMPTY)
+public record ErrorDto(int status, String title, String code, String message, String requestId,
+                       List<FieldProblem> fieldErrors) {
 
-    private List<String> validationErrors;
+    public record FieldProblem(String field, String message) {
+    }
 
-    private List<String> possibleCauses;
-    private List<String> solutions;
+    public static ErrorDto of(ErrorCode code, String message, List<FieldProblem> fieldErrors) {
+        return new ErrorDto(code.status().value(), code.status().getReasonPhrase(), code.name(),
+                message == null || message.isBlank() ? code.message() : message,
+                MDC.get(RequestIds.LOG_KEY), fieldErrors);
+    }
 
-    // Constructor for simple error messages (backward compatibility)
-    public ErrorDto(String error) {
-        this.error = error;
-        this.timestamp = LocalDateTime.now().toString();
+    public static ErrorDto of(ErrorCode code) {
+        return of(code, null, null);
     }
 }

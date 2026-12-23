@@ -1,5 +1,7 @@
 package com.event.tickets.filters;
 
+import com.event.tickets.exceptions.ErrorCode;
+import com.event.tickets.util.ErrorWriter;
 import com.event.tickets.domain.entities.ApprovalStatus;
 import com.event.tickets.domain.entities.User;
 import com.event.tickets.repositories.UserRepository;
@@ -75,7 +77,7 @@ public class UserAccessFilter extends OncePerRequestFilter {
 
         String subject = jwt.getSubject();
         if (subject == null) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid token: missing subject");
+            ErrorWriter.write(response, ErrorCode.UNAUTHENTICATED);
             return;
         }
         UUID userId;
@@ -83,7 +85,7 @@ public class UserAccessFilter extends OncePerRequestFilter {
             userId = UUID.fromString(subject);
         } catch (IllegalArgumentException e) {
             log.warn("Invalid JWT subject format: sub={}", subject);
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid token: malformed user ID");
+            ErrorWriter.write(response, ErrorCode.UNAUTHENTICATED);
             return;
         }
 
@@ -95,14 +97,14 @@ public class UserAccessFilter extends OncePerRequestFilter {
         }
         if (user == null) {
             log.warn("User not found in database: userId={}", userId);
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User not provisioned in system");
+            ErrorWriter.write(response, ErrorCode.UNAUTHENTICATED);
             return;
         }
 
         ApprovalStatus status = user.getApprovalStatus();
         if (status == null) {
             log.error("Invalid user state: null approval status for userId={}", userId);
-            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "User state invalid");
+            ErrorWriter.write(response, ErrorCode.INTERNAL_ERROR);
             return;
         }
 
@@ -113,19 +115,18 @@ public class UserAccessFilter extends OncePerRequestFilter {
                 exists = keycloak.userExists(userId);
             } catch (Exception e) {
                 log.error("Failed to verify user in identity provider: userId={}", userId, e);
-                response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE,
-                        "Identity service unavailable, try again shortly");
+                ErrorWriter.write(response, ErrorCode.SERVICE_UNAVAILABLE);
                 return;
             }
             if (!exists) {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User does not exist in identity provider");
+                ErrorWriter.write(response, ErrorCode.UNAUTHENTICATED);
                 return;
             }
         }
 
         if (isGated(request) && (status == ApprovalStatus.PENDING || status == ApprovalStatus.REJECTED)) {
             log.warn("APPROVAL GATE BLOCK: {} - userId={}, path={}", status, userId, request.getRequestURI());
-            response.sendError(HttpServletResponse.SC_FORBIDDEN, "User not approved");
+            ErrorWriter.write(response, status == ApprovalStatus.PENDING ? ErrorCode.ROLE_PENDING : ErrorCode.NOT_ALLOWED);
             return;
         }
 

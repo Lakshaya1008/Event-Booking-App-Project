@@ -20,22 +20,18 @@ import {
   UpdateTicketTypeDto,
 } from "@/domain/domain";
 
-// Extracts a readable backend error message if available
+// The backend's message, with a note for each wrong field, and a reference to quote if something broke
 function extractErrorMessage(responseBody: unknown): string {
-  try {
-    if (responseBody && typeof responseBody === "object" && responseBody !== null) {
-      const errorObj = responseBody as Record<string, unknown>;
-      if (typeof errorObj.message === "string" && errorObj.message.length > 0) {
-        return errorObj.message;
-      }
-      if (typeof errorObj.error === "string" && errorObj.error.length > 0) {
-        return errorObj.error;
-      }
-    }
-  } catch {
-    // ignore parsing errors
+  if (!isErrorResponse(responseBody)) {
+    return "An unknown error occurred";
   }
-  return "An unknown error occurred";
+  const { code, message, requestId, fieldErrors } = responseBody;
+  const notes = (fieldErrors ?? []).map((e) => `${e.field}: ${e.message}`);
+  const reference =
+    code === "INTERNAL_ERROR" && requestId
+      ? `Reference: ${requestId.slice(0, 8)}`
+      : "";
+  return [message, ...notes, reference].filter(Boolean).join(" ");
 }
 
 export const createEvent = async (

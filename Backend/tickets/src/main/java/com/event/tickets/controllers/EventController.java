@@ -1,5 +1,6 @@
 package com.event.tickets.controllers;
 
+import com.event.tickets.exceptions.EventNotFoundException;
 import static com.event.tickets.util.JwtUtil.parseUserId;
 
 import com.event.tickets.config.SortableBy;
@@ -128,7 +129,7 @@ public class EventController {
         return eventService.getEventForOrganizer(userId, eventId)
                 .map(eventMapper::toGetEventDetailsResponseDto)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(EventNotFoundException::new);
     }
 
     @DeleteMapping(path = "/{eventId}")

@@ -1,5 +1,6 @@
 package com.event.tickets.controllers;
 
+import com.event.tickets.exceptions.TicketTypeNotFoundException;
 import com.event.tickets.util.Stages;
 import static com.event.tickets.util.JwtUtil.parseUserId;
 
@@ -93,7 +94,7 @@ public class TicketTypeController {
         return ticketTypeService.getTicketType(parseUserId(jwt), eventId, ticketTypeId)
                 .map(ticketTypeMapper::toCreateResponseDto)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(TicketTypeNotFoundException::new);
     }
 
     @PutMapping("/{ticketTypeId}")

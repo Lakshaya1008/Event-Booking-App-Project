@@ -1,5 +1,8 @@
 package com.event.tickets.config;
 
+import com.event.tickets.exceptions.ErrorCode;
+import com.event.tickets.util.ErrorWriter;
+import io.github.bucket4j.ConsumptionProbe;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.bucket4j.Bandwidth;
@@ -16,7 +19,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -67,21 +69,17 @@ public class RateLimitingFilter implements Filter {
             }
         }
 
-        if (bucket.tryConsume(1)) {
+        ConsumptionProbe attempt = bucket.tryConsumeAndReturnRemaining(1);
+        if (attempt.isConsumed()) {
             chain.doFilter(request, response);
         } else {
             log.warn("Rate limit exceeded: path={}, ip={}", path, clientIp);
-            httpResponse.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            httpResponse.setContentType("application/json");
-            httpResponse.getWriter().write(
-                    "{\"error\":\"Too Many Requests\"," +
-                            "\"message\":\"Rate limit exceeded. Please slow down and try again.\"," +
-                            "\"statusCode\":429}"
-            );
+            long waitSeconds = TimeUnit.NANOSECONDS.toSeconds(attempt.getNanosToWaitForRefill()) + 1;
+            httpResponse.setHeader("Retry-After", Long.toString(waitSeconds));
+            ErrorWriter.write(httpResponse, ErrorCode.RATE_LIMITED);
         }
     }
 
-    /** 10 req/min for auth endpoints */
     private Bucket createAuthBucket() {
         return Bucket.builder()
                 .addLimit(Bandwidth.classic(10, Refill.intervally(10, Duration.ofMinutes(1))))

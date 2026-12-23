@@ -1,5 +1,6 @@
 package com.event.tickets.services.impl;
 
+import com.event.tickets.exceptions.TicketLimitReachedException;
 import com.event.tickets.util.Stages;
 import com.event.tickets.domain.CreateTicketTypeRequest;
 import com.event.tickets.domain.UpdateTicketTypeRequest;
@@ -153,7 +154,7 @@ public class TicketTypeServiceImpl implements TicketTypeService {
         if (ticketType.getTotalAvailable() != null
                 && activeForType + quantity > ticketType.getTotalAvailable()) {
             auditPurchaseFailure(userId, event, "SOLD_OUT_TICKET_TYPE", clientIp, userAgent);
-            throw new TicketsSoldOutException();
+            throw TicketsSoldOutException.left(ticketType.getTotalAvailable() - activeForType);
         }
 
         // Event-level capacity check (COUNT query — no entity loading).
@@ -162,9 +163,7 @@ public class TicketTypeServiceImpl implements TicketTypeService {
                     event.getId(), TicketStatusEnum.CANCELLED);
             if (totalSold + quantity > event.getMaxCapacity()) {
                 auditPurchaseFailure(userId, event, "SOLD_OUT_EVENT", clientIp, userAgent);
-                throw new TicketsSoldOutException(String.format(
-                        "Event venue capacity of %d reached. Only %d ticket(s) remaining.",
-                        event.getMaxCapacity(), event.getMaxCapacity() - totalSold));
+                throw TicketsSoldOutException.left(event.getMaxCapacity() - totalSold);
             }
         }
 
@@ -173,10 +172,7 @@ public class TicketTypeServiceImpl implements TicketTypeService {
         int alreadyOwned = ticketRepository.countByTicketTypeIdAndPurchaserId(ticketTypeId, userId);
         if (alreadyOwned + quantity > MAX_TICKETS_PER_USER_PER_TYPE) {
             auditPurchaseFailure(userId, event, "PER_USER_LIMIT_EXCEEDED", clientIp, userAgent);
-            throw new InvalidBusinessStateException(String.format(
-                    "Purchase limit reached. You already own %d ticket(s) for this ticket type " +
-                            "(including any cancelled tickets). Maximum %d per user per ticket type.",
-                    alreadyOwned, MAX_TICKETS_PER_USER_PER_TYPE));
+            throw new TicketLimitReachedException(MAX_TICKETS_PER_USER_PER_TYPE, alreadyOwned);
         }
 
         if (authorizationService.isOrganizer(userId, event)) {

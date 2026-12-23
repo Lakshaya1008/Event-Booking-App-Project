@@ -62,16 +62,7 @@ const PurchaseTicketPage: React.FC = () => {
       setIsPurchaseASuccess(true);
     } catch (err) {
       if (err instanceof Error) {
-        const msg = err.message || "";
-        if (msg.toLowerCase().includes("quantity")) {
-          setError("Please choose 1 to 10 tickets.");
-        } else if (msg.toLowerCase().includes("sold out")) {
-          setError("This ticket type is sold out.");
-        } else if (msg.toLowerCase().includes("forbidden") || msg.toLowerCase().includes("role")) {
-          setError("You must be an attendee to purchase tickets.");
-        } else {
-          setError(msg);
-        }
+        setError(err.message);
       } else if (typeof err === "string") {
         setError(err);
       } else {

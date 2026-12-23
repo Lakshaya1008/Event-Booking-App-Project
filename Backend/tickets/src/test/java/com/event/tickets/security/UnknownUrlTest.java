@@ -36,7 +36,7 @@ class UnknownUrlTest {
     void unknownUrlIs404() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error").value("ENDPOINT_NOT_FOUND"))
-                .andExpect(jsonPath("$.path").value("/v3/api-docs"));
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("We couldn't find that."));
     }
 }
