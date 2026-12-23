@@ -14,5 +14,9 @@ RUN npm run build
 
 FROM nginx:1.30-alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+ARG VITE_KEYCLOAK_AUTHORITY
+# https://login.example.com/realms/x -> https://login.example.com
+RUN origin="$(echo "$VITE_KEYCLOAK_AUTHORITY" | cut -d/ -f1-3)" && test -n "$origin" \
+    && sed -i "s|KEYCLOAK_ORIGIN|$origin|" /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
