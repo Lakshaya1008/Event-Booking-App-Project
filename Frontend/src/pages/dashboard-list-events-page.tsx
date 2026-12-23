@@ -1,3 +1,4 @@
+import { INDIA_ZONE } from "@/lib/time";
 import NavBar from "@/components/nav-bar";
 import { SimplePagination } from "@/components/simple-pagination";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -85,6 +86,7 @@ const DashboardListEventsPage: React.FC = () => {
       return "TBD";
     }
     return new Date(date).toLocaleDateString("en-US", {
+      timeZone: INDIA_ZONE,
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -96,6 +98,7 @@ const DashboardListEventsPage: React.FC = () => {
       return "";
     }
     return new Date(date).toLocaleTimeString("en-US", {
+      timeZone: INDIA_ZONE,
       hour: "2-digit",
       minute: "2-digit",
     });

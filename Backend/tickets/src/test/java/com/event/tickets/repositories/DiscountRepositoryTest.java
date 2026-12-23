@@ -1,5 +1,6 @@
 package com.event.tickets.repositories;
 
+import java.time.Duration;
 import com.event.tickets.domain.entities.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -10,7 +11,7 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -90,14 +91,14 @@ class DiscountRepositoryTest {
         expired.setTicketType(managedTicketType);
         expired.setDiscountType(DiscountType.PERCENTAGE);
         expired.setValue(new BigDecimal("10"));
-        expired.setValidFrom(LocalDateTime.now().minusDays(10));
-        expired.setValidTo(LocalDateTime.now().minusDays(1)); // EXPIRED
+        expired.setValidFrom(Instant.now().minus(Duration.ofDays(10)));
+        expired.setValidTo(Instant.now().minus(Duration.ofDays(1))); // EXPIRED
         expired.setActive(true); // active flag still true — was the bug
         expired.setCreatedBy(UUID.randomUUID());
         em.persistAndFlush(expired);
 
         boolean exists = discountRepository.existsActiveDiscountForTicketType(
-                ticketTypeId, LocalDateTime.now());
+                ticketTypeId, Instant.now());
 
         // Must be false — validTo is in the past
         assertThat(exists).isFalse();
@@ -112,14 +113,14 @@ class DiscountRepositoryTest {
         active.setTicketType(managedTicketType);
         active.setDiscountType(DiscountType.PERCENTAGE);
         active.setValue(new BigDecimal("10"));
-        active.setValidFrom(LocalDateTime.now().minusDays(1));
-        active.setValidTo(LocalDateTime.now().plusDays(30));
+        active.setValidFrom(Instant.now().minus(Duration.ofDays(1)));
+        active.setValidTo(Instant.now().plus(Duration.ofDays(30)));
         active.setActive(true);
         active.setCreatedBy(UUID.randomUUID());
         em.persistAndFlush(active);
 
         boolean exists = discountRepository.existsActiveDiscountForTicketType(
-                ticketTypeId, LocalDateTime.now());
+                ticketTypeId, Instant.now());
 
         assertThat(exists).isTrue();
     }
@@ -133,14 +134,14 @@ class DiscountRepositoryTest {
         inactive.setTicketType(managedTicketType);
         inactive.setDiscountType(DiscountType.PERCENTAGE);
         inactive.setValue(new BigDecimal("10"));
-        inactive.setValidFrom(LocalDateTime.now().minusDays(1));
-        inactive.setValidTo(LocalDateTime.now().plusDays(30));
+        inactive.setValidFrom(Instant.now().minus(Duration.ofDays(1)));
+        inactive.setValidTo(Instant.now().plus(Duration.ofDays(30)));
         inactive.setActive(false); // explicitly inactive
         inactive.setCreatedBy(UUID.randomUUID());
         em.persistAndFlush(inactive);
 
         boolean exists = discountRepository.existsActiveDiscountForTicketType(
-                ticketTypeId, LocalDateTime.now());
+                ticketTypeId, Instant.now());
 
         assertThat(exists).isFalse();
     }
@@ -151,14 +152,14 @@ class DiscountRepositoryTest {
         TicketType managedTicketType = em.find(TicketType.class, ticketTypeId);
 
         Discount expired = buildDiscount(managedTicketType,
-                LocalDateTime.now().minusDays(10), LocalDateTime.now().minusDays(1), true);
+                Instant.now().minus(Duration.ofDays(10)), Instant.now().minus(Duration.ofDays(1)), true);
         Discount active = buildDiscount(managedTicketType,
-                LocalDateTime.now().minusHours(1), LocalDateTime.now().plusDays(30), true);
+                Instant.now().minus(Duration.ofHours(1)), Instant.now().plus(Duration.ofDays(30)), true);
         em.persist(expired);
         em.persistAndFlush(active);
 
         Optional<Discount> result = discountRepository.findActiveDiscount(
-                ticketTypeId, LocalDateTime.now());
+                ticketTypeId, Instant.now());
 
         assertThat(result).isPresent();
         assertThat(result.get().getId()).isEqualTo(active.getId());
@@ -169,7 +170,7 @@ class DiscountRepositoryTest {
     void findActiveDiscountReturnsEmptyWhenNone() {
         // No discounts persisted for this ticket type
         Optional<Discount> result = discountRepository.findActiveDiscount(
-                ticketTypeId, LocalDateTime.now());
+                ticketTypeId, Instant.now());
 
         assertThat(result).isEmpty();
     }
@@ -180,17 +181,17 @@ class DiscountRepositoryTest {
         TicketType managedTicketType = em.find(TicketType.class, ticketTypeId);
 
         Discount inactive = buildDiscount(managedTicketType,
-                LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(30), false);
+                Instant.now().minus(Duration.ofDays(1)), Instant.now().plus(Duration.ofDays(30)), false);
         em.persistAndFlush(inactive);
 
         Optional<Discount> result = discountRepository.findActiveDiscount(
-                ticketTypeId, LocalDateTime.now());
+                ticketTypeId, Instant.now());
 
         assertThat(result).isEmpty();
     }
 
     private Discount buildDiscount(TicketType ticketType,
-                                   LocalDateTime from, LocalDateTime to, boolean active) {
+                                   Instant from, Instant to, boolean active) {
         Discount d = new Discount();
         d.setTicketType(ticketType);
         d.setDiscountType(DiscountType.PERCENTAGE);

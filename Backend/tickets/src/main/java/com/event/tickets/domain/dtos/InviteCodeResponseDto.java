@@ -1,6 +1,6 @@
 package com.event.tickets.domain.dtos;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,13 +25,13 @@ public class InviteCodeResponseDto {
 
     private UUID createdByUserId;
 
-    private LocalDateTime createdAt;
-    private LocalDateTime expiresAt;
+    private Instant createdAt;
+    private Instant expiresAt;
 
     private String redeemedBy;
-    private LocalDateTime redeemedAt;
+    private Instant redeemedAt;
 
-    private LocalDateTime revokedAt;
+    private Instant revokedAt;
 
     private String revokedReason;
 }

@@ -3,6 +3,10 @@ package com.event.tickets.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.reflect.Proxy;
+import java.util.TimeZone;
+import javax.sql.DataSource;
+import org.springframework.jdbc.datasource.AbstractDataSource;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -73,6 +77,79 @@ class MigrationUpgradePostgresTest {
         s.execute("insert into tickets (id, status, ticket_type_id, purchaser_id, created_at, updated_at) values ('"
                 + ticket + "', 'PURCHASED', '" + type + "', '" + user + "', now(), now())");
         return ticket;
+    }
+
+    @Test
+    @DisplayName("V14: a stored time is the same moment after the upgrade, whatever zone the upgrading server is in")
+    void v14KeepsTheMoment() throws Exception {
+        String url = newDatabase();
+        flyway(url, "13").migrate();
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            insertTicket(s);
+            s.execute("update events set event_start = timestamp '2027-03-10 04:30:00'");
+        }
+
+        TimeZone before = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata")); // the driver passes this on to the session
+        try {
+            flyway(url, "latest").migrate();
+        } finally {
+            TimeZone.setDefault(before);
+        }
+
+        try (Connection c = connect(url); Statement s = c.createStatement()) {
+            assertThat(list(s, "select to_char(event_start at time zone 'UTC', 'YYYY-MM-DD HH24:MI') from events"))
+                    .containsExactly("2027-03-10 04:30");
+        }
+    }
+
+    @Test
+    @DisplayName("the upgrade leaves no time limit behind on the connections the application goes on using")
+    void upgradeLeavesNoTimeLimits() throws Exception {
+        String url = newDatabase();
+        List<Connection> opened = new ArrayList<>();
+        DataSource pool = keepingOpen(url, opened);
+        try {
+            Flyway.configure().dataSource(pool).locations("classpath:db/migration")
+                    .placeholderReplacement(false).load().migrate();
+
+            assertThat(opened).isNotEmpty();
+            for (Connection c : opened) {
+                try (Statement s = c.createStatement()) {
+                    assertThat(list(s, "show statement_timeout")).containsExactly("0");
+                    assertThat(list(s, "show lock_timeout")).containsExactly("0");
+                }
+            }
+        } finally {
+            for (Connection c : opened) c.close();
+        }
+    }
+
+    /** Like a connection pool: closing a connection does not end its database session. */
+    private DataSource keepingOpen(String url, List<Connection> opened) {
+        return new AbstractDataSource() {
+            @Override
+            public Connection getConnection() throws java.sql.SQLException {
+                Connection real = DriverManager.getConnection(
+                        url, PostgresIntegrationTest.user(), PostgresIntegrationTest.password());
+                opened.add(real);
+                return (Connection) Proxy.newProxyInstance(
+                        Connection.class.getClassLoader(), new Class<?>[] {Connection.class},
+                        (proxy, method, args) -> {
+                            if (method.getName().equals("close")) return null;
+                            try {
+                                return method.invoke(real, args);
+                            } catch (java.lang.reflect.InvocationTargetException e) {
+                                throw e.getCause();
+                            }
+                        });
+            }
+
+            @Override
+            public Connection getConnection(String user, String password) throws java.sql.SQLException {
+                return getConnection();
+            }
+        };
     }
 
     @Test

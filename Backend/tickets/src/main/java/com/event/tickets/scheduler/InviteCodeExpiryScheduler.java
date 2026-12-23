@@ -1,7 +1,7 @@
 package com.event.tickets.scheduler;
 
 import com.event.tickets.repositories.InviteCodeRepository;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -37,7 +37,7 @@ public class InviteCodeExpiryScheduler {
     )
     @Transactional
     public void expireStaleInviteCodes() {
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
 
         try {
             int expired = inviteCodeRepository.markExpiredCodes(now);

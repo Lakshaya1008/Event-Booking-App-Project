@@ -1,5 +1,6 @@
 package com.event.tickets.services.impl;
 
+import com.event.tickets.util.IndiaTime;
 import com.event.tickets.domain.entities.AuditAction;
 import com.event.tickets.domain.entities.AuditLog;
 import com.event.tickets.domain.entities.User;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +41,7 @@ public class ExportServiceImpl implements ExportService {
     private final AuditLogService auditLogService;
 
     private static final DateTimeFormatter FILENAME_DATE_FORMAT =
-            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
+            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(IndiaTime.ZONE);
 
     @Override
     public byte[] generateSalesReportExcel(UUID organizerId, UUID eventId) {
@@ -55,7 +56,7 @@ public class ExportServiceImpl implements ExportService {
     @Override
     public String generateSalesReportFilename(String eventName) {
         String sanitized = sanitizeForFilename(eventName);
-        String timestamp = LocalDateTime.now().format(FILENAME_DATE_FORMAT);
+        String timestamp = FILENAME_DATE_FORMAT.format(Instant.now());
         return String.format("%s_sales_report_%s.xlsx", sanitized, timestamp);
     }
 
@@ -82,7 +83,7 @@ public class ExportServiceImpl implements ExportService {
 
             Row timestampRow = sheet.createRow(rowNum++);
             timestampRow.createCell(0).setCellValue("Generated:");
-            timestampRow.createCell(1).setCellValue(LocalDateTime.now().toString());
+            timestampRow.createCell(1).setCellValue(IndiaTime.format(Instant.now()));
 
             rowNum++;
             Row summaryHeaderRow = sheet.createRow(rowNum++);

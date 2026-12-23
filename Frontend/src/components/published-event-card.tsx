@@ -2,6 +2,7 @@ import { PublishedEventSummary } from "@/domain/domain";
 import { Card } from "./ui/card";
 import { Calendar, Heart, MapPin, Share2 } from "lucide-react";
 import { format } from "date-fns";
+import { toIndiaClock } from "@/lib/time";
 import { Link } from "react-router";
 import RandomEventImage from "./random-event-image";
 
@@ -30,8 +31,8 @@ const PublishedEventCard: React.FC<PublishedEventCardProperties> = ({
             {publishedEvent.start && publishedEvent.end ? (
               <div className="flex gap-2">
                 <Calendar className="w-5" />{" "}
-                {format(publishedEvent.start, "PP")} -{" "}
-                {format(publishedEvent.end, "PP")}
+                {format(toIndiaClock(publishedEvent.start), "PP")} -{" "}
+                {format(toIndiaClock(publishedEvent.end), "PP")}
               </div>
             ) : (
               <div className="flex gap-2">

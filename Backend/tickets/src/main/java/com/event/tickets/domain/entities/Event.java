@@ -16,7 +16,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -50,19 +50,19 @@ public class Event {
     private String name;
 
     @Column(name = "event_start")
-    private LocalDateTime start;
+    private Instant start;
 
     @Column(name = "event_end")
-    private LocalDateTime end;
+    private Instant end;
 
     @Column(name = "venue", nullable = false)
     private String venue;
 
     @Column(name = "sales_start")
-    private LocalDateTime salesStart;
+    private Instant salesStart;
 
     @Column(name = "sales_end")
-    private LocalDateTime salesEnd;
+    private Instant salesEnd;
 
     @Column(name = "status", nullable = false)
     @Enumerated(EnumType.STRING)
@@ -101,11 +101,11 @@ public class Event {
 
     @CreatedDate
     @Column(name = "created_at", updatable = false, nullable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     @Version
     @Column(name = "version")

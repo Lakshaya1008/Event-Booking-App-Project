@@ -25,7 +25,7 @@ import com.event.tickets.services.EmailService;
 import com.event.tickets.services.InviteCodeService;
 import com.event.tickets.services.KeycloakAdminService;
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -152,7 +152,7 @@ class InviteRedemptionPostgresTest extends PostgresIntegrationTest {
         InviteCode used = saveInvite("ATTENDEE");
         InviteCode revoked = saveInvite("ATTENDEE");
         InviteCode expired = saveInvite("ATTENDEE");
-        expired.setExpiresAt(LocalDateTime.now().minusHours(1));
+        expired.setExpiresAt(Instant.now().minus(Duration.ofHours(1)));
         inviteCodeRepository.save(expired);
         String unknown = newCode();
 
@@ -213,7 +213,7 @@ class InviteRedemptionPostgresTest extends PostgresIntegrationTest {
     private InviteCode saveInvite(String roleName) {
         return inviteCodeRepository.save(InviteCode.builder()
                 .code(newCode()).roleName(roleName).status(InviteCodeStatus.PENDING)
-                .createdBy(user).expiresAt(LocalDateTime.now().plusHours(1)).build());
+                .createdBy(user).expiresAt(Instant.now().plus(Duration.ofHours(1))).build());
     }
 
     private static String newCode() {

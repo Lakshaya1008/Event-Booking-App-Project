@@ -1,5 +1,6 @@
 package com.event.tickets.services;
 
+import java.time.Duration;
 import com.event.tickets.domain.dtos.InviteCodeResponseDto;
 import com.event.tickets.domain.dtos.RedeemInviteCodeResponseDto;
 import com.event.tickets.domain.entities.*;
@@ -20,7 +21,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -105,7 +106,7 @@ class InviteCodeServiceImplTest {
         code.setRoleName(roleName);
         code.setStatus(InviteCodeStatus.PENDING);
         code.setCreatedBy(creator);
-        code.setExpiresAt(LocalDateTime.now().plusHours(24));
+        code.setExpiresAt(Instant.now().plus(Duration.ofHours(24)));
         code.setEvent(forEvent);
         return code;
     }
@@ -114,14 +115,14 @@ class InviteCodeServiceImplTest {
         InviteCode code = buildPendingCode("ATTENDEE", null);
         code.setStatus(InviteCodeStatus.REDEEMED);
         code.setRedeemedBy(creator);
-        code.setRedeemedAt(LocalDateTime.now().minusMinutes(30));
+        code.setRedeemedAt(Instant.now().minus(Duration.ofMinutes(30)));
         return code;
     }
 
     private InviteCode buildExpiredCode() {
         InviteCode code = buildPendingCode("ATTENDEE", null);
         code.setStatus(InviteCodeStatus.EXPIRED);
-        code.setExpiresAt(LocalDateTime.now().minusHours(1));
+        code.setExpiresAt(Instant.now().minus(Duration.ofHours(1)));
         return code;
     }
 
@@ -129,7 +130,7 @@ class InviteCodeServiceImplTest {
         InviteCode code = buildPendingCode("ATTENDEE", null);
         code.setStatus(InviteCodeStatus.REVOKED);
         code.setRevokedReason("No longer needed");
-        code.setRevokedAt(LocalDateTime.now().minusHours(2));
+        code.setRevokedAt(Instant.now().minus(Duration.ofHours(2)));
         return code;
     }
 
@@ -157,8 +158,8 @@ class InviteCodeServiceImplTest {
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> {
                 InviteCode ic = inv.getArgument(0);
                 ic.setId(UUID.randomUUID());
-                ic.setCreatedAt(LocalDateTime.now());
-                ic.setExpiresAt(LocalDateTime.now().plusHours(24));
+                ic.setCreatedAt(Instant.now());
+                ic.setExpiresAt(Instant.now().plus(Duration.ofHours(24)));
                 return ic;
             });
             InviteCodeResponseDto result = service.generateInviteCode(creatorId, "STAFF", eventId, 24);
@@ -176,8 +177,8 @@ class InviteCodeServiceImplTest {
                     .thenAnswer(inv -> {
                         InviteCode ic = inv.getArgument(0);
                         ic.setId(UUID.randomUUID());
-                        ic.setCreatedAt(LocalDateTime.now());
-                        ic.setExpiresAt(LocalDateTime.now().plusHours(24));
+                        ic.setCreatedAt(Instant.now());
+                        ic.setExpiresAt(Instant.now().plus(Duration.ofHours(24)));
                         return ic;
                     });
             assertThatCode(() -> service.generateInviteCode(creatorId, "STAFF", eventId, 24))
@@ -425,7 +426,7 @@ class InviteCodeServiceImplTest {
         @DisplayName("FIX 1 — just-expired code persisted as EXPIRED before validation")
         void justExpiredCode_persistedBeforeValidation() {
             InviteCode code = buildPendingCode("ATTENDEE", null);
-            code.setExpiresAt(LocalDateTime.now().minusSeconds(1));
+            code.setExpiresAt(Instant.now().minusSeconds(1));
             when(userRepository.findById(userId)).thenReturn(Optional.of(redeemer));
             when(inviteCodeRepository.findByCodeForUpdate(anyString())).thenReturn(Optional.of(code)); // BUG-T2 FIX
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

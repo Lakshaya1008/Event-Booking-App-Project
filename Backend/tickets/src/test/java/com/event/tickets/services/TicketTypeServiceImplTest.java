@@ -1,5 +1,6 @@
 package com.event.tickets.services;
 
+import java.time.Duration;
 import com.event.tickets.domain.entities.*;
 import com.event.tickets.exceptions.*;
 import com.event.tickets.repositories.*;
@@ -18,7 +19,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -188,7 +189,7 @@ class TicketTypeServiceImplTest {
         @Test
         @DisplayName("throws when sales have not started")
         void throwsWhenSalesNotStarted() {
-            event.setSalesStart(LocalDateTime.now().plusDays(1));
+            event.setSalesStart(Instant.now().plus(Duration.ofDays(1)));
 
             assertThatThrownBy(() -> service.purchaseTickets(userId, eventId, ticketTypeId, 1))
                     .isInstanceOf(InvalidBusinessStateException.class)

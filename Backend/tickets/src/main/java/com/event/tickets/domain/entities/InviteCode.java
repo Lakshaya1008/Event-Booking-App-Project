@@ -12,7 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -57,20 +57,20 @@ public class InviteCode {
 
   @CreatedDate
   @Column(name = "created_at", nullable = false, updatable = false)
-  private LocalDateTime createdAt;
+  private Instant createdAt;
 
   @Column(name = "expires_at", nullable = false)
-  private LocalDateTime expiresAt;
+  private Instant expiresAt;
 
   @ManyToOne
   @JoinColumn(name = "redeemed_by")
   private User redeemedBy;
 
   @Column(name = "redeemed_at")
-  private LocalDateTime redeemedAt;
+  private Instant redeemedAt;
 
   @Column(name = "revoked_at")
-  private LocalDateTime revokedAt;
+  private Instant revokedAt;
 
   @Column(name = "revoked_reason")
   private String revokedReason;
@@ -86,7 +86,7 @@ public class InviteCode {
    */
   public boolean isValid() {
     return status == InviteCodeStatus.PENDING
-        && LocalDateTime.now().isBefore(expiresAt);
+        && Instant.now().isBefore(expiresAt);
   }
 
   /**
@@ -94,7 +94,7 @@ public class InviteCode {
    */
   public void checkAndMarkExpired() {
     if (status == InviteCodeStatus.PENDING
-        && LocalDateTime.now().isAfter(expiresAt)) {
+        && Instant.now().isAfter(expiresAt)) {
       status = InviteCodeStatus.EXPIRED;
     }
   }

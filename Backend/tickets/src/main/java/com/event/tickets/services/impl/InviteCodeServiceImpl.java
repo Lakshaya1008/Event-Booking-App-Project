@@ -1,5 +1,7 @@
 package com.event.tickets.services.impl;
 
+import com.event.tickets.util.IndiaTime;
+import java.time.Duration;
 import com.event.tickets.util.Stages;
 import com.event.tickets.domain.dtos.InviteCodeResponseDto;
 import com.event.tickets.domain.dtos.RedeemInviteCodeResponseDto;
@@ -24,7 +26,7 @@ import com.event.tickets.services.InviteCodeService;
 import com.event.tickets.services.KeycloakAdminService;
 import com.event.tickets.services.SystemUserProvider;
 import java.security.SecureRandom;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -105,7 +107,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
         }
 
         String code = generateRandomCode();
-        LocalDateTime expiresAt = LocalDateTime.now().plusHours(expirationHours);
+        Instant expiresAt = Instant.now().plus(Duration.ofHours(expirationHours));
 
         InviteCode inviteCode = InviteCode.builder()
                 .code(code)
@@ -222,7 +224,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
             // Mark code as redeemed
             inviteCode.setStatus(InviteCodeStatus.REDEEMED);
             inviteCode.setRedeemedBy(user);
-            inviteCode.setRedeemedAt(LocalDateTime.now());
+            inviteCode.setRedeemedAt(Instant.now());
             inviteCodeRepository.save(inviteCode);
 
             Stages.mark("ACCESS_SAVED");
@@ -294,7 +296,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
                     String.format("Cannot revoke invite code: current status is %s", inviteCode.getStatus()));
 
         inviteCode.setStatus(InviteCodeStatus.REVOKED);
-        inviteCode.setRevokedAt(LocalDateTime.now());
+        inviteCode.setRevokedAt(Instant.now());
         inviteCode.setRevokedReason(reason);
         inviteCodeRepository.save(inviteCode);
 
@@ -335,7 +337,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
     @Override
     @Transactional
     public int markExpiredCodes() {
-        int count = inviteCodeRepository.markExpiredCodes(LocalDateTime.now());
+        int count = inviteCodeRepository.markExpiredCodes(Instant.now());
         log.info("Marked {} invite codes as expired", count);
         return count;
     }
@@ -346,7 +348,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
         if (inviteCode.getStatus() == InviteCodeStatus.REDEEMED)
             throw new InvalidInviteCodeException("This invite code has already been redeemed");
         if (inviteCode.getStatus() == InviteCodeStatus.EXPIRED)
-            throw new InvalidInviteCodeException("This invite code expired on " + inviteCode.getExpiresAt());
+            throw new InvalidInviteCodeException("This invite code expired on " + IndiaTime.format(inviteCode.getExpiresAt()));
         if (inviteCode.getStatus() == InviteCodeStatus.REVOKED)
             throw new InvalidInviteCodeException(
                     "This invite code has been revoked. Reason: " + inviteCode.getRevokedReason());

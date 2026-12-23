@@ -15,7 +15,7 @@ import com.event.tickets.repositories.TicketTypeRepository;
 import com.event.tickets.services.AuthorizationService;
 import com.event.tickets.services.DiscountService;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,7 +55,7 @@ public class DiscountServiceImpl implements DiscountService {
         // not only when the request says "active": true explicitly.
         boolean activeValue = request.getActive() != null ? request.getActive() : true;
         if (activeValue &&
-                discountRepository.existsActiveDiscountForTicketType(ticketTypeId, LocalDateTime.now())) {
+                discountRepository.existsActiveDiscountForTicketType(ticketTypeId, Instant.now())) {
             throw new DiscountAlreadyExistsException("This ticket type already has an active discount.");
         }
 
@@ -104,7 +104,7 @@ public class DiscountServiceImpl implements DiscountService {
         // Check against the discount as it will be after this update. Checking only
         // "inactive -> active" missed extending an expired-but-active discount while a
         // newer one exists, which left two current discounts and broke purchases.
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         boolean willBeActive = request.getActive() != null ? request.getActive() : existing.isActive();
         if (willBeActive && request.getValidTo().isAfter(now)
                 && discountRepository.existsOtherActiveDiscountForTicketType(ticketTypeId, now, discountId)) {
@@ -155,7 +155,7 @@ public class DiscountServiceImpl implements DiscountService {
     @Override
     @Transactional(readOnly = true)
     public Optional<Discount> findActiveDiscount(UUID ticketTypeId) {
-        return discountRepository.findActiveDiscount(ticketTypeId, LocalDateTime.now());
+        return discountRepository.findActiveDiscount(ticketTypeId, Instant.now());
     }
 
     @Override
@@ -201,7 +201,7 @@ public class DiscountServiceImpl implements DiscountService {
         if (!request.getValidTo().isAfter(request.getValidFrom()))
             throw new InvalidInputException("Valid to date must be after valid from date");
 
-        if (enforceValidFromFuture && request.getValidFrom().isBefore(LocalDateTime.now())) {
+        if (enforceValidFromFuture && request.getValidFrom().isBefore(Instant.now())) {
             throw new InvalidInputException(
                     "Valid from date must be in the future for new discounts. " +
                             "A discount cannot start in the past — tickets sold before validFrom would have paid full price.");

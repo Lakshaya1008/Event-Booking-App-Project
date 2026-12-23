@@ -1,5 +1,6 @@
 package com.event.tickets.integration;
 
+import java.time.Duration;
 import com.event.tickets.config.TestSecurityConfig;
 import com.event.tickets.domain.UpdateEventRequest;
 import com.event.tickets.domain.UpdateTicketTypeRequest;
@@ -56,7 +57,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -120,8 +121,8 @@ class Phase1RegressionTest {
         event.setName("Concert " + UUID.randomUUID());
         event.setVenue("Hall");
         event.setStatus(EventStatusEnum.PUBLISHED);
-        event.setStart(LocalDateTime.now().plusDays(10));
-        event.setEnd(LocalDateTime.now().plusDays(11));
+        event.setStart(Instant.now().plus(Duration.ofDays(10)));
+        event.setEnd(Instant.now().plus(Duration.ofDays(11)));
         event.setOrganizer(organizer);
         event.setMaxCapacity(500);
         event = eventRepository.save(event);
@@ -283,8 +284,8 @@ class Phase1RegressionTest {
         CreateDiscountRequestDto request = new CreateDiscountRequestDto();
         request.setDiscountType(DiscountType.PERCENTAGE);
         request.setValue(new BigDecimal("10"));
-        request.setValidFrom(LocalDateTime.now().plusHours(1));
-        request.setValidTo(LocalDateTime.now().plusDays(5));
+        request.setValidFrom(Instant.now().plus(Duration.ofHours(1)));
+        request.setValidTo(Instant.now().plus(Duration.ofDays(5)));
         request.setActive(active);
         return request;
     }

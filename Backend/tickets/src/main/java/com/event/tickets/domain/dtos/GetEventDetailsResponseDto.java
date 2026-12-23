@@ -1,7 +1,7 @@
 package com.event.tickets.domain.dtos;
 
 import com.event.tickets.domain.entities.EventStatusEnum;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -16,13 +16,13 @@ public class GetEventDetailsResponseDto {
 
   private UUID id;
   private String name;
-  private LocalDateTime start;
-  private LocalDateTime end;
+  private Instant start;
+  private Instant end;
   private String venue;
-  private LocalDateTime salesStart;
-  private LocalDateTime salesEnd;
+  private Instant salesStart;
+  private Instant salesEnd;
   private EventStatusEnum status;
   private List<GetEventDetailsTicketTypesResponseDto> ticketTypes = new ArrayList<>();
-  private LocalDateTime createdAt;
-  private LocalDateTime updatedAt;
+  private Instant createdAt;
+  private Instant updatedAt;
 }

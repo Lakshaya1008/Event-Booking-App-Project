@@ -1,7 +1,7 @@
 package com.event.tickets.domain.dtos;
 
 import com.event.tickets.domain.entities.TicketValidationStatusEnum;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -21,5 +21,5 @@ public class TicketValidationResponseDto {
     private String validatedByName;
 
     /** When this validation record was created. */
-    private LocalDateTime validatedAt;
+    private Instant validatedAt;
 }

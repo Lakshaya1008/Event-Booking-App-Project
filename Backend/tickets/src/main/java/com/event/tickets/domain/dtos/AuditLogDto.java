@@ -1,6 +1,6 @@
 package com.event.tickets.domain.dtos;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -32,5 +32,5 @@ public class AuditLogDto {
     private String ipAddress;
 
     private String userAgent;
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 }

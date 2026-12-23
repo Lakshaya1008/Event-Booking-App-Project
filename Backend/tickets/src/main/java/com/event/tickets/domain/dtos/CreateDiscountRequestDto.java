@@ -5,7 +5,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,7 +25,7 @@ public class CreateDiscountRequestDto {
     private BigDecimal value;
 
     @NotNull(message = "Valid from date is required")
-    private LocalDateTime validFrom;
+    private Instant validFrom;
 
     /**
      * validTo must always be in the future for both create and update.
@@ -33,7 +33,7 @@ public class CreateDiscountRequestDto {
      */
     @NotNull(message = "Valid to date is required")
     @Future(message = "Valid to date must be in the future")
-    private LocalDateTime validTo;
+    private Instant validTo;
 
     private Boolean active;
 

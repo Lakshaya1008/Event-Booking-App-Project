@@ -13,7 +13,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -89,10 +89,10 @@ public class Discount {
    * Start date/time when discount becomes valid.
    */
   @Column(name = "valid_from", nullable = false)
-  private LocalDateTime validFrom;
+  private Instant validFrom;
 
   @Column(name = "valid_to", nullable = false)
-  private LocalDateTime validTo;
+  private Instant validTo;
 
   /**
    * Whether discount is currently active.
@@ -118,11 +118,11 @@ public class Discount {
 
   @CreatedDate
   @Column(name = "created_at", updatable = false, nullable = false)
-  private LocalDateTime createdAt;
+  private Instant createdAt;
 
   @LastModifiedDate
   @Column(name = "updated_at", nullable = false)
-  private LocalDateTime updatedAt;
+  private Instant updatedAt;
 
   /**
    * Checks if discount is currently valid based on current time and active status.
@@ -130,7 +130,7 @@ public class Discount {
    * @param now Current timestamp
    * @return true if discount is active and within validity period
    */
-  public boolean isValidAt(LocalDateTime now) {
+  public boolean isValidAt(Instant now) {
     return active
         && !now.isBefore(validFrom)
         && !now.isAfter(validTo);

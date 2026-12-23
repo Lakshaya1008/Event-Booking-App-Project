@@ -1,6 +1,7 @@
 import { TicketDetails, TicketStatus } from "@/domain/domain";
 import { getTicket, getTicketQr } from "@/lib/api";
 import { format } from "date-fns";
+import { toIndiaClock } from "@/lib/time";
 import { Calendar, DollarSign, MapPin, Tag, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
@@ -150,9 +151,9 @@ const DashboardViewTicketPage: React.FC = () => {
             <div className="flex items-center justify-center gap-2 text-purple-300">
               <Calendar className="w-4 text-purple-200" />
               <div className="text-center text-sm">
-                {format(new Date(ticket.eventStart), "PPP 'at' p")}
+                {format(toIndiaClock(ticket.eventStart), "PPP 'at' p")}
                 <br />
-                to {format(new Date(ticket.eventEnd), "PPP 'at' p")}
+                to {format(toIndiaClock(ticket.eventEnd), "PPP 'at' p")}
               </div>
             </div>
           </div>

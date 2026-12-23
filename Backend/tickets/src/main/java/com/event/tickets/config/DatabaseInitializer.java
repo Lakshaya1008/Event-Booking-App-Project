@@ -6,7 +6,7 @@ import com.event.tickets.repositories.UserRepository;
 import com.event.tickets.services.KeycloakAdminService;
 import com.event.tickets.util.SystemUser;
 import jakarta.annotation.PostConstruct;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,7 +48,7 @@ public class DatabaseInitializer {
                 return;
             }
 
-            LocalDateTime now = LocalDateTime.now();
+            Instant now = Instant.now();
             for (User u : usersToMigrate) {
                 u.setApprovalStatus(ApprovalStatus.APPROVED);
                 u.setApprovedAt(now);
@@ -72,7 +72,7 @@ public class DatabaseInitializer {
                 systemUser.setEmail("system@system.local");
                 systemUser.setName("SYSTEM");
                 systemUser.setApprovalStatus(ApprovalStatus.APPROVED);
-                LocalDateTime now = LocalDateTime.now();
+                Instant now = Instant.now();
                 systemUser.setCreatedAt(now);
                 systemUser.setUpdatedAt(now);
                 userRepository.save(systemUser);

@@ -44,7 +44,7 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
     @Query("SELECT e FROM Event e WHERE e.status = :status AND e.end < :before")
     List<Event> findByStatusAndEndBefore(
             @Param("status") EventStatusEnum status,
-            @Param("before") java.time.LocalDateTime before
+            @Param("before") java.time.Instant before
     );
 
     @Query("""

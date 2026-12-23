@@ -4,7 +4,7 @@ import com.event.tickets.domain.entities.Discount;
 import com.event.tickets.domain.dtos.CreateDiscountRequestDto;
 import com.event.tickets.domain.dtos.DiscountResponseDto;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

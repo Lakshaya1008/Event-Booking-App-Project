@@ -1,5 +1,6 @@
 package com.event.tickets.integration;
 
+import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -13,7 +14,7 @@ import com.event.tickets.repositories.UserRepository;
 import com.event.tickets.services.EmailService;
 import com.event.tickets.services.EventService;
 import com.event.tickets.services.KeycloakAdminService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,8 +63,8 @@ class EventSearchPostgresTest extends PostgresIntegrationTest {
         event.setName(name + " " + word);
         event.setVenue("Hall");
         event.setStatus(status);
-        event.setStart(LocalDateTime.now().plusDays(startsInDays));
-        event.setEnd(LocalDateTime.now().plusDays(startsInDays + 1));
+        event.setStart(Instant.now().plus(Duration.ofDays(startsInDays)));
+        event.setEnd(Instant.now().plus(Duration.ofDays(startsInDays + 1)));
         event.setOrganizer(organizer);
         eventRepository.save(event);
     }
