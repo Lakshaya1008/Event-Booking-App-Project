@@ -56,7 +56,7 @@ Demo accounts, all with your `DEMO_PASSWORD`: `admin@demo.example`, `organizer@d
 
 Passwords are only read the first time. If you change `KEYCLOAK_ADMIN_PASSWORD`, `DEMO_PASSWORD` or `BACKEND_CLIENT_SECRET` in `.env` later, run `docker compose down -v` first (this deletes the Keycloak and database volumes), otherwise Keycloak keeps the old values and the backend can no longer log in to it.
 
-This stack is for local use: it runs the backend with the `demo` profile instead of `prod` (so error messages and health details are returned to clients and there is no rate limiting), and all demo accounts share one password (one is ADMIN). Its ports are open to this computer only, so other devices on your network cannot reach it. Do not change that.
+This stack is for local use: it runs the backend with the `demo` profile instead of `prod` (so error messages are returned to clients and there is no rate limiting), and all demo accounts share one password (one is ADMIN). Its ports are open to this computer only, so other devices on your network cannot reach it. Do not change that.
 
 Nothing has a default password: compose refuses to start with a blank value, and the app refuses to start without `DB_PASSWORD` and `KEYCLOAK_ADMIN_PASSWORD`.
 
@@ -147,7 +147,7 @@ Known gaps are listed under Honest limits.
 - **Email is a stub in local runs** (`MAIL_ENABLED=false`); Brevo is only used when configured.
 - **Single instance, single region.** No Redis or cache; roles are looked up in Keycloak once per request. Not built or tested for several backend servers.
 - **Audit rows are written after the request commits.** If the server dies in that moment, that audit row is lost.
-- **Known review findings not fixed yet:** scans do not check the event date, rejected scans are not audited, a user with both organizer and staff roles is checked as organizer only, the rate limiter trusts `X-Forwarded-For`, no token audience check, no idempotency key on purchases, health details are public, organizers can see attendees' IP addresses in the audit endpoint.
+- **Known review findings not fixed yet:** scans do not check the event date, rejected scans are not audited, a user with both organizer and staff roles is checked as organizer only, the rate limiter trusts `X-Forwarded-For`, no token audience check, no idempotency key on purchases, organizers can see attendees' IP addresses in the audit endpoint.
 - **Not run by me:** the Keycloak realm import and the full `docker compose up` (see the pull request for what was and was not verified), and nothing on real phones or Safari.
 - No deployed demo yet.
 

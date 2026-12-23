@@ -32,9 +32,7 @@ public class KeycloakHealthIndicator extends AbstractHealthIndicator {
             builder
                 .down()
                 .withDetail("service", "Keycloak Admin API")
-                .withDetail("status", "unreachable")
-                .withDetail("error", e.getMessage())
-                .withException(e);
+                .withDetail("status", "unreachable");
         }
     }
 }

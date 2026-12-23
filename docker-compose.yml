@@ -155,7 +155,8 @@ services:
       TZ: UTC
       JAVA_TOOL_OPTIONS: -Duser.timezone=UTC
     healthcheck:
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\",\"groups\"' <&3"]
+      # 200 when the backend, database and Keycloak are up, 503 when one is down.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
       interval: 10s
       timeout: 5s
       retries: 30
