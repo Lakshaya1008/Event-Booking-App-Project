@@ -5,6 +5,7 @@
 #   PostgreSQL   localhost:5433          (user "postgres")
 # Demo logins: admin@demo.example, organizer@demo.example, staff@demo.example, attendee@demo.example
 # (password = DEMO_PASSWORD from .env)
+# Every port is open to this computer only (127.0.0.1), not to other devices on the network.
 
 name: event-booking
 
@@ -51,7 +52,7 @@ services:
     restart: unless-stopped
     command: ["start-dev", "--import-realm"]
     ports:
-      - "9090:8080"
+      - "127.0.0.1:9090:8080"
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
@@ -78,7 +79,8 @@ services:
       start_period: 40s
 
   # Creates the service-account client the backend uses to manage users (client-credentials login in the master
-  # realm, with the admin role), then exits. Runs on every start and changes nothing if the client exists.
+  # realm, with the admin role), and turns off password login in the app realm, then exits. Runs on every start;
+  # an existing client is kept.
   keycloak-setup:
     image: quay.io/keycloak/keycloak:26.8.3
     depends_on:
@@ -103,7 +105,13 @@ services:
         CID="$$($$K get clients $$C -r master -q clientId=event-booking-backend --fields id --format csv --noquotes)"
         SCOPE="$$($$K get client-scopes $$C -r master --fields id,name --format csv --noquotes | grep ',kc-admin-api$$' | cut -d, -f1)"
         $$K update "clients/$$CID/default-client-scopes/$$SCOPE" $$C -r master
-        echo "service account client ready"
+        # People log in through Keycloak's own page only. The realm file is read once, on the first start, so an
+        # existing realm needs this too. admin-cli is a built-in client that allows password login by default.
+        for APP_CLIENT in event-ticket-platform-app admin-cli; do
+          ID="$$($$K get clients $$C -r event-ticket-platform -q clientId=$$APP_CLIENT --fields id --format csv --noquotes)"
+          $$K update "clients/$$ID" $$C -r event-ticket-platform -s directAccessGrantsEnabled=false
+        done
+        echo "Keycloak clients ready"
     environment:
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
       BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:?Set BACKEND_CLIENT_SECRET in .env}
@@ -119,7 +127,7 @@ services:
       keycloak-setup:
         condition: service_completed_successfully
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
       # "demo" adds the demo users and one event (db/demo). Do not use it in production.
       SPRING_PROFILES_ACTIVE: demo
@@ -165,7 +173,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     networks:
       default:
         ipv4_address: 172.30.0.10
