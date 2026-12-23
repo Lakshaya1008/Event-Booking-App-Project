@@ -84,30 +84,23 @@ public class AuthorizationServiceImpl implements AuthorizationService {
     @Override
     public void requireOrganizerOrStaffAccess(UUID userId, Event event) {
         log.debug("Checking organizer or staff access: userId={}, eventId={}", userId, event.getId());
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found"));
+        verifyUserExists(userId);
 
         List<String> roles = keycloakAdminService.getUserRoles(userId);
-
-        if (roles != null && roles.contains("ADMIN")) {
+        if (roles == null) {
+            roles = List.of();
+        }
+        if (roles.contains("ADMIN")) {
             return;
         }
-
-        if (roles != null && roles.contains("ORGANIZER")) {
-            if (event.getOrganizer() == null || !event.getOrganizer().getId().equals(userId)) {
-                throw new AccessDeniedException("Organizer cannot access this event");
-            }
+        // Someone can run their own events and also staff another one, so check both.
+        if (roles.contains("ORGANIZER") && isOrganizer(userId, event)) {
             return;
         }
-
-        if (roles != null && roles.contains("STAFF")) {
-            if (!isStaff(userId, event)) {
-                throw new AccessDeniedException("Staff not assigned to this event");
-            }
+        if (roles.contains("STAFF") && isStaff(userId, event)) {
             return;
         }
-
-        log.warn("Access denied: user '{}' has no event permission for event '{}'", user.getId(), event.getId());
+        log.warn("Access denied: user '{}' has no event permission for event '{}'", userId, event.getId());
         throw new AccessDeniedException("User does not have permission for this event");
     }
 
