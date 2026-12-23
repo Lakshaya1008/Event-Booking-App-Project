@@ -4,7 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { SpringBootPagination, TicketSummary } from "@/domain/domain";
 import { listTickets } from "@/lib/api";
-import { AlertCircle, DollarSign, Tag, Ticket } from "lucide-react";
+import { AlertCircle, IndianRupee, Tag, Ticket } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { Link } from "react-router";
@@ -95,8 +95,8 @@ const DashboardListTickets: React.FC = () => {
               <CardContent className="space-y-4">
                 {/* Price */}
                 <div className="flex items-center gap-2">
-                  <DollarSign className="h-5 w-5 text-gray-400" />
-                  <p className="font-medium">${ticketItem.ticketType.price}</p>
+                  <IndianRupee className="h-5 w-5 text-gray-400" />
+                  <p className="font-medium">₹{ticketItem.ticketType.price}</p>
                 </div>
 
                 {/* Ticket ID */}
