@@ -26,7 +26,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProperties> = ({ children, allowedR
   }
 
   if (allowedRoles && allowedRoles.length > 0) {
-    const hasRole = roles.some((r) => allowedRoles.includes(r as any));
+    const hasRole = allowedRoles.some((role) => roles.includes(role));
     if (!hasRole) {
       return <Navigate to="/" replace />;
     }

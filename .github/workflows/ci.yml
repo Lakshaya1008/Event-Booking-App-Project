@@ -41,6 +41,10 @@ jobs:
           TEST_PG_URL: jdbc:postgresql://127.0.0.1:5544/postgres
         run: mvn -B verify
 
+      # Lists likely bugs in the log. Does not fail the build yet: the existing findings are not fixed.
+      - name: SpotBugs (report only)
+        run: mvn -B compile com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:check -Dspotbugs.failOnError=false
+
       - name: Summary (counts and coverage from this run)
         if: always()
         run: |
@@ -95,11 +99,8 @@ jobs:
       - name: Build (type check and bundle)
         run: npm run build
 
-      # Lint does not block yet: the current code has 2 errors in files the Phase 4 rebuild replaces.
-      # Remove continue-on-error once the rebuilt frontend lints clean.
       - name: Lint
         run: npm run lint
-        continue-on-error: true
 
   compose-config:
     name: Docker Compose config and images
