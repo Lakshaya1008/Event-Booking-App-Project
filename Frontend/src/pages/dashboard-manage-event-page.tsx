@@ -91,6 +91,7 @@ const DateTimeSelect: React.FC<DateTimeSelectProperties> = ({
               <Calendar
                 mode="single"
                 selected={date}
+                defaultMonth={date}
                 onSelect={(selectedDate) => {
                   if (!selectedDate) {
                     return;
