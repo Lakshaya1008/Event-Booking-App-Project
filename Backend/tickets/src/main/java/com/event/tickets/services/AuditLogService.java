@@ -8,7 +8,9 @@ import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -158,10 +160,16 @@ public class AuditLogService {
         }
     }
 
+    /** The table is partitioned, so without an order a page is grouped by class and month, not by time. */
+    private static Pageable newestFirst(Pageable asked) {
+        return asked.isUnpaged() || asked.getSort().isSorted() ? asked
+                : PageRequest.of(asked.getPageNumber(), asked.getPageSize(), Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
     /** Returns all audit logs — ADMIN use only. */
     @Transactional(readOnly = true)
     public Page<AuditLog> findAll(Pageable pageable) {
-        return auditLogRepository.findAll(pageable);
+        return auditLogRepository.findAll(newestFirst(pageable));
     }
 
     /**
@@ -170,7 +178,7 @@ public class AuditLogService {
      */
     @Transactional(readOnly = true)
     public Page<AuditLog> findByEventId(UUID eventId, Pageable pageable) {
-        return auditLogRepository.findByEventId(eventId, pageable);
+        return auditLogRepository.findByEventId(eventId, newestFirst(pageable));
     }
 
     /**
@@ -179,16 +187,16 @@ public class AuditLogService {
      */
     @Transactional(readOnly = true)
     public Page<AuditLog> findByActorId(UUID actorId, Pageable pageable) {
-        return auditLogRepository.findByActorId(actorId, pageable);
+        return auditLogRepository.findByActorId(actorId, newestFirst(pageable));
     }
 
     @Transactional(readOnly = true)
     public Page<AuditLog> findByTargetUserId(UUID targetUserId, Pageable pageable) {
-        return auditLogRepository.findByTargetUserId(targetUserId, pageable);
+        return auditLogRepository.findByTargetUserId(targetUserId, newestFirst(pageable));
     }
 
     @Transactional(readOnly = true)
     public Page<AuditLog> findByAction(AuditAction action, Pageable pageable) {
-        return auditLogRepository.findByAction(action, pageable);
+        return auditLogRepository.findByAction(action, newestFirst(pageable));
     }
 }

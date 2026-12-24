@@ -1,22 +1,39 @@
--- What the application's database user may do. Runs after the numbered migrations, and again only
--- when this file changes: a release that adds a table must edit it (a test fails otherwise).
--- Partitions get no grant of their own, so they are reachable only through their parent table.
+-- What the application's database user may do. Every table is listed by name: a release that adds
+-- one adds it here. An unlisted table gets no rights, so the tests fail; and editing this file makes
+-- Flyway run it again on databases that already exist. Partitions get no grant of their own, so they
+-- are reachable only through their parent table.
 GRANT USAGE ON SCHEMA public TO ticket_app;
 
 DO $$
 DECLARE
     t record;
 BEGIN
-    FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-             WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v') AND NOT c.relispartition LOOP
-        EXECUTE format('REVOKE ALL ON %I FROM ticket_app', t.relname);
-        IF t.relname IN ('audit_log', 'audit_security_meta') THEN
-            EXECUTE format('GRANT SELECT, INSERT ON %I TO ticket_app', t.relname);
-        ELSIF t.relname IN ('audit_actions', 'audit_logs_legacy', 'flyway_schema_history') THEN
-            EXECUTE format('GRANT SELECT ON %I TO ticket_app', t.relname);
-        ELSE
-            EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO ticket_app', t.relname);
-        END IF;
+    FOR t IN SELECT * FROM (VALUES
+        ('users', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('events', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('ticket_types', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('tickets', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('discounts', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('qr_codes', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('ticket_validations', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('ticket_validation_demotions', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('invite_codes', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('user_attending_events', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('user_staffing_events', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('audit_exports', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('audit_failure_bursts', 'SELECT, INSERT, UPDATE, DELETE'),
+        -- the audit log is add and read only
+        ('audit_log', 'SELECT, INSERT'),
+        ('audit_security_meta', 'SELECT, INSERT'),
+        ('audit_actions', 'SELECT'),
+        ('audit_logs_legacy', 'SELECT'),
+        ('flyway_schema_history', 'SELECT')
+    ) AS rights (name, privileges)
+    -- a migration stopped at an older version does not have every table yet
+    WHERE to_regclass('public.' || name) IS NOT NULL
+    LOOP
+        EXECUTE format('REVOKE ALL ON %I FROM ticket_app', t.name);
+        EXECUTE format('GRANT %s ON %I TO ticket_app', t.privileges, t.name);
     END LOOP;
 END $$;
 

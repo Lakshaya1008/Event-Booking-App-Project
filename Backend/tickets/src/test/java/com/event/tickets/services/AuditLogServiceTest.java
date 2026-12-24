@@ -16,6 +16,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -140,5 +143,17 @@ class AuditLogServiceTest {
     void failureSwallowed() {
         when(repository.save(any())).thenThrow(new RuntimeException("db down"));
         assertThatCode(() -> service.saveAuditLog(log())).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("lists newest first when the caller asks for no order, and keeps an order that is asked for")
+    void newestFirst() {
+        Sort newest = Sort.by(Sort.Direction.DESC, "createdAt");
+        service.findAll(PageRequest.of(1, 20));
+        verify(repository).findAll(PageRequest.of(1, 20, newest));
+
+        Pageable asked = PageRequest.of(0, 5, Sort.by("action"));
+        service.findAll(asked);
+        verify(repository).findAll(asked);
     }
 }
