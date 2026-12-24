@@ -229,7 +229,7 @@ export interface PurchaseTicketRequest {
 }
 
 // Purchase ticket response - array of tickets
-export type PurchaseTicketResponse = TicketSummary;
+export type PurchaseTicketResponse = TicketDetails;
 
 // Sales dashboard data
 export interface SalesDashboard {

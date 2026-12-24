@@ -225,7 +225,7 @@ const DashboardViewTicketPage: React.FC = () => {
               <IndianRupee className="w-5 text-purple-200" />
               <div>
                 <p className="font-semibold">Price Paid</p>
-                <p className="text-purple-200 text-sm">₹{(ticket.pricePaid ?? ticket.price).toFixed(2)}</p>
+                <p className="text-purple-200 text-sm">{(ticket.pricePaid ?? ticket.price).toFixed(2)}</p>
               </div>
             </div>
           </div>

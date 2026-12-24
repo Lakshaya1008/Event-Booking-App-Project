@@ -53,6 +53,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -98,6 +99,7 @@ class Phase1RegressionTest {
 
     @MockitoBean private KeycloakAdminService keycloakAdminService;
     @MockitoBean private EmailService emailService;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     private UUID organizerId;
     private UUID buyerId;
@@ -179,6 +181,25 @@ class Phase1RegressionTest {
         var dto = ticketService.listTicketsForUser(buyerId, PageRequest.of(0, 10))
                 .map(ticketMapper::toListTicketResponseDto).getContent().get(0);
         assertThat(dto.getPricePaid()).isEqualByComparingTo("50.00");
+    }
+
+    @Test
+    @DisplayName("Tickets with the same purchase time come in a fixed order, so pages do not repeat or skip them")
+    void ticketListBreaksTiesById() {
+        Ticket second = new Ticket();
+        second.setStatus(TicketStatusEnum.PURCHASED);
+        second.setTicketType(ticketTypeRepository.findById(ticketTypeId).orElseThrow());
+        second.setPurchaser(userRepository.findById(buyerId).orElseThrow());
+        UUID secondId = ticketRepository.save(second).getId();
+        jdbcTemplate.update("update tickets set created_at = now() where id in (?, ?)", ticketId, secondId);
+
+        var sort = Sort.by(Sort.Direction.DESC, "createdAt");
+        var ids = java.util.stream.IntStream.range(0, 2)
+                .mapToObj(page -> ticketService.listTicketsForUser(buyerId, PageRequest.of(page, 1, sort))
+                        .getContent().get(0).getId())
+                .toList();
+        assertThat(ids).containsExactlyElementsOf(
+                java.util.stream.Stream.of(ticketId, secondId).sorted(java.util.Comparator.comparing(UUID::toString)).toList());
     }
 
     @Test
