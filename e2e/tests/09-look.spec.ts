@@ -8,7 +8,8 @@ async function login(page: Page, role: DemoRole) {
   await page.locator("#username").fill(DEMO.users[role].email);
   await page.locator("#password").fill(DEMO_PASSWORD());
   await page.locator("#kc-login").click();
-  await page.waitForURL(/localhost:3000/);
+  // not just back on the site: /callback must have finished, or the next goto cuts the sign-in off
+  await page.waitForURL((url) => url.port === "3000" && url.pathname !== "/callback");
 }
 
 const pages: Partial<Record<DemoRole, string[]>> = {
@@ -82,3 +83,19 @@ for (const [role, home] of [
     await expect(page).toHaveURL(new RegExp(`${home}$`));
   });
 }
+
+test("the ticket type buttons still highlight on their row", async ({ page }) => {
+  await login(page, "organizer");
+  await page.goto(`/dashboard/events/update/${DEMO.event}`);
+  const edit = page.locator("button:has(svg.lucide-square-pen)").first();
+  await edit.hover();
+  await page.waitForTimeout(500); // the colour fades in; read it once it has settled
+  const hovered = await edit.evaluate((el) => getComputedStyle(el).backgroundColor);
+  // the row is the nearest parent with a background of its own
+  const row = await edit.evaluate((el) => {
+    let node = el.parentElement!;
+    while (getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)") node = node.parentElement!;
+    return getComputedStyle(node).backgroundColor;
+  });
+  expect(hovered).not.toBe(row);
+});

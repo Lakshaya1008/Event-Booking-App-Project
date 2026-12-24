@@ -617,7 +617,7 @@ const DashboardManageEventPage: React.FC = () => {
                 <CardContent className="space-y-2">
                   {eventData.ticketTypes.map((ticketType) => {
                     return (
-                      <div className="bg-muted w-full p-4 rounded-lg border-border">
+                      <div className="bg-background w-full p-4 rounded-lg border border-border">
                         <div className="flex justify-between items-center">
                           {/* Left */}
                           <div>
