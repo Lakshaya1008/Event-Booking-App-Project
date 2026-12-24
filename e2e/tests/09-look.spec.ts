@@ -152,3 +152,24 @@ test("the Dashboard button on the organizers page takes an attendee to their tic
   await page.getByRole("button", { name: "Dashboard" }).click();
   await expect(page).toHaveURL(/\/dashboard\/tickets$/);
 });
+
+test("a check that fails is not shown as a bad ticket, can be retried, and clears on a new code", async ({ page }) => {
+  await login(page, "staff");
+  await page.goto("/dashboard/validate-qr");
+  await page.getByRole("button", { name: "Switch to Manual Entry" }).click();
+  const code = page.getByPlaceholder(/ticket UUID/);
+  const validate = page.getByRole("button", { name: "Validate Ticket" });
+  await code.fill("00000000-0000-4000-8000-000000000000");
+
+  await page.route("**/api/v1/ticket-validations", (route) => route.abort());
+  await validate.click();
+  await expect(page.getByText("COULDN'T CHECK")).toBeAttached();
+  await expect(page.getByText("INVALID TICKET")).toHaveCount(0);
+
+  await page.unroute("**/api/v1/ticket-validations");
+  await validate.click(); // same code again: the server now answers "no such ticket"
+  await expect(page.getByText("INVALID TICKET")).toBeAttached();
+
+  await code.fill("00000000-0000-4000-8000-000000000001");
+  await expect(page.getByText("INVALID TICKET")).toHaveCount(0);
+});

@@ -17,8 +17,9 @@ const DashboardValidateQrPage: React.FC = () => {
   const [isManual, setIsManual] = useState(false);
   const [data, setData] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
+  // "UNCHECKED": the check itself failed, so nothing is known about the ticket
   const [validationStatus, setValidationStatus] = useState<
-    TicketValidationStatus | undefined
+    TicketValidationStatus | "UNCHECKED" | undefined
   >();
   const [isValidating, setIsValidating] = useState(false);
   const [lastValidatedId, setLastValidatedId] = useState<string | undefined>();
@@ -79,7 +80,12 @@ const DashboardValidateQrPage: React.FC = () => {
       }
     } catch (err) {
       handleError(err);
-      setValidationStatus(TicketValidationStatus.INVALID);
+      const refused = [400, 404, 409].includes((err as { status?: number }).status ?? 0);
+      setValidationStatus(refused ? TicketValidationStatus.INVALID : "UNCHECKED");
+      // let staff press Validate again; the camera would rescan by itself in a loop
+      if (method === TicketValidationMethod.MANUAL) {
+        setLastValidatedId(undefined);
+      }
     } finally {
       setIsValidating(false);
     }
@@ -150,6 +156,17 @@ const DashboardValidateQrPage: React.FC = () => {
       );
     }
 
+    if (validationStatus === "UNCHECKED") {
+      return (
+        <div className="absolute inset-0 flex items-center justify-center bg-unknown rounded-lg">
+          <div className="text-primary-foreground text-center">
+            <AlertCircle className="w-20 h-20 mx-auto mb-2" />
+            <p className="font-bold text-xl">COULDN'T CHECK</p>
+          </div>
+        </div>
+      );
+    }
+
     return null;
   };
 
@@ -199,7 +216,14 @@ const DashboardValidateQrPage: React.FC = () => {
                 className="w-full text-lg mb-4"
                 placeholder="Enter ticket UUID for manual validation"
                 value={data || ""}
-                onChange={(e) => setData(e.target.value)}
+                disabled={isValidating}
+                onChange={(e) => {
+                  setData(e.target.value);
+                  // the last result belongs to the last code
+                  setValidationStatus(undefined);
+                  setError(undefined);
+                  setLastValidatedId(undefined);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     handleManualValidation();
