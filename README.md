@@ -42,7 +42,7 @@ Request path: JWT check → `UserAccessFilter` (user exists in the database and 
 You need Docker. One command starts PostgreSQL, Keycloak, the backend and the frontend.
 
 ```bash
-cp .env.example .env     # fill in DB_PASSWORD, KEYCLOAK_ADMIN_PASSWORD, DEMO_PASSWORD, BACKEND_CLIENT_SECRET
+cp .env.example .env     # fill in DB_PASSWORD, DB_APP_PASSWORD, KEYCLOAK_ADMIN_PASSWORD, DEMO_PASSWORD, BACKEND_CLIENT_SECRET
 docker compose up --build
 ```
 
@@ -57,6 +57,8 @@ Demo accounts, all with your `DEMO_PASSWORD`: `admin@demo.example`, `organizer@d
 Passwords are only read the first time. If you change `KEYCLOAK_ADMIN_PASSWORD`, `DEMO_PASSWORD` or `BACKEND_CLIENT_SECRET` in `.env` later, run `docker compose down -v` first (this deletes the Keycloak and database volumes), otherwise Keycloak keeps the old values and the backend can no longer log in to it.
 
 This stack is for local use: it runs the backend with the `demo` profile instead of `prod` (so error messages are returned to clients and there is no rate limiting), and all demo accounts share one password (one is ADMIN). Its ports are open to this computer only, so other devices on your network cannot reach it. Do not change that.
+
+The backend connects to PostgreSQL as `ticket_app`, which cannot change the schema and can only add to and read the audit log. The `db-setup` service gives that user its password (`DB_APP_PASSWORD`) on every start; the migrations run as `postgres`.
 
 Nothing has a default password: compose refuses to start with a blank value, and the app refuses to start without `DB_PASSWORD` and `KEYCLOAK_ADMIN_PASSWORD`.
 

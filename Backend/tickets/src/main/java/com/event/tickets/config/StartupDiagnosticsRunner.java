@@ -34,7 +34,7 @@ public class StartupDiagnosticsRunner implements ApplicationRunner {
             "qr_codes",
             "ticket_validations",
             "invite_codes",
-            "audit_logs",
+            "audit_log",
             "user_attending_events",
             "user_staffing_events"
     );

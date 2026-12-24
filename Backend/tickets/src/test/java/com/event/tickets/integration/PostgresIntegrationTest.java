@@ -58,6 +58,18 @@ public abstract class PostgresIntegrationTest {
         return System.getenv().getOrDefault("TEST_PG_PASSWORD", "");
     }
 
+    /** The limited database user the application runs as; the owner above runs the migrations. */
+    static final String APP_USER = "ticket_app";
+
+    private static void createAppUser() throws SQLException {
+        try (Connection c = DriverManager.getConnection(serverUrl(), user(), password());
+             Statement s = c.createStatement()) {
+            s.execute("do $$ begin if not exists (select 1 from pg_roles where rolname = '" + APP_USER
+                    + "') then create role " + APP_USER + "; end if; end $$");
+            s.execute("alter role " + APP_USER + " login password '" + APP_USER + "'");
+        }
+    }
+
     /** Creates an empty database on the test server and returns its JDBC URL. */
     static String createDatabase(String name) throws SQLException {
         try (Connection c = DriverManager.getConnection(serverUrl(), user(), password());
@@ -81,6 +93,7 @@ public abstract class PostgresIntegrationTest {
         if (sharedDatabaseUrl == null) {
             String name = "tickets_test_" + UUID.randomUUID().toString().replace("-", "");
             try {
+                createAppUser();
                 sharedDatabaseUrl = createDatabase(name);
             } catch (SQLException e) {
                 throw new IllegalStateException("Cannot create a database on the test server " + serverUrl()
@@ -94,8 +107,10 @@ public abstract class PostgresIntegrationTest {
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", PostgresIntegrationTest::sharedDatabaseUrl);
-        registry.add("spring.datasource.username", PostgresIntegrationTest::user);
-        registry.add("spring.datasource.password", PostgresIntegrationTest::password);
+        registry.add("spring.datasource.username", () -> APP_USER);
+        registry.add("spring.datasource.password", () -> APP_USER);
+        registry.add("spring.flyway.user", PostgresIntegrationTest::user);
+        registry.add("spring.flyway.password", PostgresIntegrationTest::password);
     }
 
     public static class PostgresAvailable implements ExecutionCondition {

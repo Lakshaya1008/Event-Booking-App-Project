@@ -7,56 +7,82 @@ package com.event.tickets.domain.entities;
  * Immutable - actions are append-only to audit log.
  */
 public enum AuditAction {
+    // Category and retention class must match the audit_actions table (a test checks).
     // Registration Operations
-    REGISTRATION_ATTEMPT,
-    REGISTRATION_SUCCESS,
-    REGISTRATION_FAILED,
+    REGISTRATION_ATTEMPT("SECURITY"),
+    REGISTRATION_SUCCESS("SECURITY"),
+    REGISTRATION_FAILED("SECURITY", "FAILED"),
 
     // Approval Gate Operations
-    USER_APPROVED,
-    USER_REJECTED,
-    APPROVAL_GATE_VIOLATION,
+    USER_APPROVED("SECURITY"),
+    USER_REJECTED("SECURITY"),
+    APPROVAL_GATE_VIOLATION("SECURITY", "FAILED", "DENIED"),
 
     // Role Management
-    ROLE_ASSIGNED,
-    ROLE_REVOKED,
+    ROLE_ASSIGNED("SECURITY"),
+    ROLE_REVOKED("SECURITY"),
 
     // Admin Promotion (high-severity — ADMIN granted via invite code)
-    ADMIN_ROLE_GRANTED_VIA_INVITE,
+    ADMIN_ROLE_GRANTED_VIA_INVITE("SECURITY"),
 
     // Event Staff Management
-    STAFF_ASSIGNED,
-    STAFF_REMOVED,
+    STAFF_ASSIGNED("SECURITY"),
+    STAFF_REMOVED("SECURITY"),
 
     // Invite Code Operations
-    INVITE_CREATED,
-    INVITE_REDEEMED,
-    INVITE_REVOKED,
+    INVITE_CREATED("SECURITY"),
+    INVITE_REDEEMED("SECURITY"),
+    INVITE_REVOKED("SECURITY"),
 
     // Event Operations
-    EVENT_CREATED,
-    EVENT_UPDATED,
-    EVENT_DELETED,
-    EVENT_CANCELLED,
+    EVENT_CREATED("BUSINESS"),
+    EVENT_UPDATED("BUSINESS"),
+    EVENT_DELETED("BUSINESS"),
+    EVENT_CANCELLED("BUSINESS"),
 
     // Ticket Operations
-    TICKET_VALIDATED,
-    TICKET_PURCHASED,
-    TICKET_PURCHASE_FAILED,
-    TICKET_CANCELLED_BY_EVENT,
+    TICKET_VALIDATED("ACCESS"),
+    TICKET_PURCHASED("MONEY"),
+    TICKET_PURCHASE_FAILED("MONEY", "FAILED"),
+    TICKET_CANCELLED_BY_EVENT("BUSINESS"),
 
     // Organizer self-purchase (flagged for audit visibility)
-    ORGANIZER_SELF_PURCHASE,
+    ORGANIZER_SELF_PURCHASE("MONEY"),
 
     // QR Code Operations (READ-ONLY EXPORTS)
-    QR_CODE_VIEWED,
-    QR_CODE_DOWNLOADED_PNG,
-    QR_CODE_DOWNLOADED_PDF,
+    QR_CODE_VIEWED("ACCESS"),
+    QR_CODE_DOWNLOADED_PNG("ACCESS"),
+    QR_CODE_DOWNLOADED_PDF("ACCESS"),
 
     // Report Exports (READ-ONLY)
-    SALES_REPORT_EXPORTED,
+    SALES_REPORT_EXPORTED("ACCESS"),
 
     // Validation Failures
-    FAILED_TICKET_VALIDATION,
-    FAILED_INVITE_REDEMPTION
+    FAILED_TICKET_VALIDATION("ACCESS", "FAILED"),
+    FAILED_INVITE_REDEMPTION("SECURITY", "FAILED");
+
+    private final String category;
+    private final String retention;
+    private final String outcome;
+
+    AuditAction(String category) {
+        this(category, category, "SUCCESS");
+    }
+
+    /** A refused or failed attempt: kept one year whatever its category. */
+    AuditAction(String category, String retention) {
+        this(category, retention, "FAILED");
+    }
+
+    AuditAction(String category, String retention, String outcome) {
+        this.category = category;
+        this.retention = retention;
+        this.outcome = outcome;
+    }
+
+    public String category() { return category; }
+
+    public String retention() { return retention; }
+
+    public String outcome() { return outcome; }
 }

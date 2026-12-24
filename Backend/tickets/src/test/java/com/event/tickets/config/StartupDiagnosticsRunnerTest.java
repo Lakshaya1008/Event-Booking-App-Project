@@ -35,7 +35,7 @@ class StartupDiagnosticsRunnerTest {
         when(jdbcTemplate.queryForList(anyString(), eq(String.class)))
                 .thenReturn(List.of(
                         "users","events","ticket_types","tickets","discounts",
-                        "qr_codes","ticket_validations","invite_codes","audit_logs",
+                        "qr_codes","ticket_validations","invite_codes","audit_log",
                         "user_attending_events","user_staffing_events"
                 ));
 
@@ -52,7 +52,7 @@ class StartupDiagnosticsRunnerTest {
         when(jdbcTemplate.queryForList(anyString(), eq(String.class)))
                 .thenReturn(List.of(
                         "users","events","ticket_types","tickets","discounts",
-                        "qr_codes","ticket_validations","invite_codes","audit_logs",
+                        "qr_codes","ticket_validations","invite_codes","audit_log",
                         "user_attending_events","user_staffing_events"
                 ));
 
@@ -66,7 +66,7 @@ class StartupDiagnosticsRunnerTest {
         when(keycloakAdminService.getAvailableRoles()).thenReturn(List.of("ADMIN"));
         // Simulate missing invite_codes and qr_codes tables
         when(jdbcTemplate.queryForList(anyString(), eq(String.class)))
-                .thenReturn(List.of("users","events","tickets","audit_logs"));
+                .thenReturn(List.of("users","events","tickets","audit_log"));
 
         assertThatCode(() -> runner.run(null)).doesNotThrowAnyException();
     }
