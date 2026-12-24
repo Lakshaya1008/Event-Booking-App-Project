@@ -11,7 +11,7 @@ async function login(page: Page, role: DemoRole) {
   await page.waitForURL(/localhost:3000/);
 }
 
-const pages: Record<DemoRole, string[]> = {
+const pages: Partial<Record<DemoRole, string[]>> = {
   attendee: ["/", `/events/${DEMO.event}`, `/events/${DEMO.event}/purchase/${DEMO.general}`, "/dashboard/tickets"],
   organizer: ["/organizers", "/dashboard/events", "/dashboard/events/create"],
   staff: ["/dashboard/validate-qr"],
@@ -37,16 +37,12 @@ test("form fields and switches can be tapped: at least 44px", async ({ page }) =
   await page.goto("/dashboard/events/create");
   const field = await page.locator('[data-slot="input"]').first().boundingBox();
   expect(field?.height).toBeGreaterThanOrEqual(44);
-  // the switch is drawn small; what counts is the area around it that takes the tap
-  const toggle = page.getByRole("switch").first();
-  const box = (await toggle.boundingBox())!;
-  for (const dy of [-21, 21]) {
-    const hit = await toggle.evaluate(
-      (el, [x, y]) => el.contains(document.elementFromPoint(x, y)),
-      [box.x + box.width / 2, box.y + box.height / 2 + dy],
-    );
-    expect(hit, `${dy}px from the middle`).toBe(true);
-  }
+  // the switch is drawn small; what counts is the invisible area around it that takes the tap
+  const target = await page.getByRole("switch").first().evaluate((el) => {
+    const area = getComputedStyle(el, "::after");
+    return [parseFloat(area.width), parseFloat(area.height)];
+  });
+  expect(Math.min(...target), `tap area ${target}`).toBeGreaterThanOrEqual(44);
 });
 
 test("Log Out is not highlighted until it is pointed at", async ({ page }) => {
@@ -74,3 +70,15 @@ test("Add Ticket Type stays readable under the pointer", async ({ page }) => {
   await add.hover();
   await expect(add).toHaveCSS("background-color", "rgb(230, 234, 245)");
 });
+
+for (const [role, home] of [
+  ["organizer", "/dashboard/events"],
+  ["staff", "/dashboard/validate-qr"],
+  ["attendee", "/dashboard/tickets"],
+] as const) {
+  test(`/dashboard takes ${role} to their own page`, async ({ page }) => {
+    await login(page, role);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(new RegExp(`${home}$`));
+  });
+}

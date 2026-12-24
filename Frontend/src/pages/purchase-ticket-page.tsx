@@ -164,7 +164,7 @@ const PurchaseTicketPage: React.FC = () => {
                   maxLength={19}
                   className="pl-10"
                 />
-                <CreditCard className="absolute h-4 w-4 text-muted-foreground top-2.5 left-3" />
+                <CreditCard className="absolute h-4 w-4 text-muted-foreground top-3.5 left-3" />
               </div>
             </div>
 
@@ -176,7 +176,7 @@ const PurchaseTicketPage: React.FC = () => {
                   placeholder="John Smith"
                   className="pl-10"
                 />
-                <CreditCard className="absolute h-4 w-4 text-muted-foreground top-2.5 left-3" />
+                <CreditCard className="absolute h-4 w-4 text-muted-foreground top-3.5 left-3" />
               </div>
             </div>
           </div>
