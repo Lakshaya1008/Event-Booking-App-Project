@@ -80,7 +80,10 @@ const DashboardValidateQrPage: React.FC = () => {
       }
     } catch (err) {
       handleError(err);
-      const refused = [400, 404, 409].includes((err as { status?: number }).status ?? 0);
+      const { status, code } = err as { status?: number; code?: string };
+      // 409 is also how the server reports two requests colliding, which says nothing about the ticket
+      const refused =
+        [400, 404, 409].includes(status ?? 0) && !["CONCURRENT_MODIFICATION", "DATA_CONFLICT"].includes(code ?? "");
       setValidationStatus(refused ? TicketValidationStatus.INVALID : "UNCHECKED");
       // let staff press Validate again; the camera would rescan by itself in a loop
       if (method === TicketValidationMethod.MANUAL) {
@@ -216,7 +219,7 @@ const DashboardValidateQrPage: React.FC = () => {
                 className="w-full text-lg mb-4"
                 placeholder="Enter ticket UUID for manual validation"
                 value={data || ""}
-                disabled={isValidating}
+                readOnly={isValidating} // disabled would drop the cursor out of the box
                 onChange={(e) => {
                   setData(e.target.value);
                   // the last result belongs to the last code

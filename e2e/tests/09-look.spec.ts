@@ -173,3 +173,18 @@ test("a check that fails is not shown as a bad ticket, can be retried, and clear
   await code.fill("00000000-0000-4000-8000-000000000001");
   await expect(page.getByText("INVALID TICKET")).toHaveCount(0);
 });
+
+test("after a hand check the cursor stays in the box, and a server clash is not a bad ticket", async ({ page }) => {
+  await login(page, "staff");
+  await page.goto("/dashboard/validate-qr");
+  await page.getByRole("button", { name: "Switch to Manual Entry" }).click();
+  const code = page.getByPlaceholder(/ticket UUID/);
+  // the server uses 409 both for a refused ticket and for "two requests collided, retry"
+  await page.route("**/api/v1/ticket-validations", (route) =>
+    route.fulfill({ status: 409, json: { code: "CONCURRENT_MODIFICATION", message: "Please retry your request." } }),
+  );
+  await code.fill("00000000-0000-4000-8000-000000000000");
+  await code.press("Enter");
+  await expect(page.getByText("COULDN'T CHECK")).toBeAttached();
+  await expect(code).toBeFocused();
+});
