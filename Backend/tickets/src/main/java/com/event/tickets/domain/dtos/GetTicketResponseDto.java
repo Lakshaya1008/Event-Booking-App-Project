@@ -19,6 +19,7 @@ public class GetTicketResponseDto {
     private BigDecimal originalPrice;  // base price at time of purchase (snapshot)
     private BigDecimal discountApplied; // discount amount (0 if none)
     private String description;
+    private String ticketTypeName;
     private String eventName;
     private String eventVenue;
     private Instant eventStart;

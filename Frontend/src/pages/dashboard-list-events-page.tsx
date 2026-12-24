@@ -1,5 +1,6 @@
 import { INDIA_ZONE } from "@/lib/time";
 import NavBar from "@/components/nav-bar";
+import LoadError from "@/components/load-error";
 import { SimplePagination } from "@/components/simple-pagination";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -60,6 +61,7 @@ const DashboardListEventsPage: React.FC = () => {
   const refreshEvents = useCallback(async (accessToken: string) => {
     try {
       setIsFetching(true);
+      setError(undefined);
       setEvents(await listEvents(accessToken, page, size, sort));
     } catch (err) {
       if (err instanceof Error) {
@@ -159,11 +161,8 @@ const DashboardListEventsPage: React.FC = () => {
   if (error) {
     return (
       <div className="min-h-screen bg-background text-foreground">
-        <Alert variant="destructive" className="bg-card border-destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <NavBar />
+        <LoadError message={error} onRetry={() => user && refreshEvents(user.access_token)} />
       </div>
     );
   }
