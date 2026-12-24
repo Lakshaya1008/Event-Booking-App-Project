@@ -607,7 +607,7 @@ const DashboardManageEventPage: React.FC = () => {
                     <Button
                       type="button"
                       onClick={() => handleAddTicketType()}
-                      className="bg-background border-border text-foreground"
+                      variant="outline"
                     >
                       <Plus /> Add Ticket Type
                     </Button>

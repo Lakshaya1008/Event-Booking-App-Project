@@ -118,7 +118,16 @@ const PublishedEventsPage: React.FC = () => {
               <Card
                 className={`cursor-pointer gap-0 mb-2 hover:bg-accent ${ticketType.id === selectedTicketType?.id ? "bg-accent border-primary" : ""}`}
                 key={ticketType.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={ticketType.id === selectedTicketType?.id}
                 onClick={() => setSelectedTicketType(ticketType)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault(); // Space would scroll the page
+                    setSelectedTicketType(ticketType);
+                  }
+                }}
               >
                 <CardHeader>
                   <div className="flex justify-between items-center">

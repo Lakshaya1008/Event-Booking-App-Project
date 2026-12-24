@@ -106,7 +106,7 @@ const PurchaseTicketPage: React.FC = () => {
     <div className="bg-background min-h-screen text-foreground">
       <div className="max-w-md mx-auto py-20">
         <div className="bg-card border-border shadow-sm border rounded-lg space-y-6 p-6">
-          <h2 className="text-2xl font-bold text-muted-foreground text-center">
+          <h2 className="text-2xl font-bold text-center">
             Purchase Tickets
           </h2>
 
@@ -130,7 +130,7 @@ const PurchaseTicketPage: React.FC = () => {
               >
                 <Minus className="h-4 w-4" />
               </Button>
-              <div className="text-2xl font-bold text-muted-foreground w-12 text-center">
+              <div className="text-2xl font-bold w-12 text-center">
                 {quantity}
               </div>
               <Button
@@ -152,7 +152,7 @@ const PurchaseTicketPage: React.FC = () => {
 
           {/* Mock Payment Form */}
           <div className="space-y-4 border-t pt-4">
-            <h3 className="text-lg font-semibold text-muted-foreground">Payment Information</h3>
+            <h3 className="text-lg font-semibold">Payment Information</h3>
             
             {/* Credit Card Number */}
             <div className="space-y-2">

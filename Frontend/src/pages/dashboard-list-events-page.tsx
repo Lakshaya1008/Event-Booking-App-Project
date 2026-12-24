@@ -116,7 +116,7 @@ const DashboardListEventsPage: React.FC = () => {
       case EventStatusEnum.CANCELLED:
         return "bg-destructive text-primary-foreground";
       case EventStatusEnum.COMPLETED:
-        return "bg-accent text-accent-foreground";
+        return "border-primary bg-card text-primary";
       default:
         return "bg-muted text-foreground";
     }

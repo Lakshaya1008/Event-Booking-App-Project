@@ -48,7 +48,6 @@ const NavBar: React.FC = () => {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                className="bg-muted"
                 onClick={() => signoutRedirect()}
               >
                 <LogOut />
