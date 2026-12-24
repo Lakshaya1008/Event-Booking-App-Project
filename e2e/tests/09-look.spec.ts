@@ -119,3 +119,36 @@ test("the Dashboard button on an event page takes an attendee to their tickets",
   await page.getByRole("button", { name: "Dashboard" }).click();
   await expect(page).toHaveURL(/\/dashboard\/tickets$/);
 });
+
+test("a switch that is off can be seen: at least 3:1 against the page", async ({ page }) => {
+  await login(page, "organizer");
+  await page.goto("/dashboard/events/create");
+  const toggle = page.getByRole("switch").first();
+  await expect(toggle).toHaveAttribute("data-state", "unchecked");
+  const ratio = await toggle.evaluate((el) => {
+    // paint the colours on a canvas so that see-through ones are mixed with the page
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    const luminance = (...colours: string[]) => {
+      for (const colour of colours) {
+        ctx.fillStyle = colour;
+        ctx.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const behind = getComputedStyle(document.body).backgroundColor;
+    const [a, b] = [luminance(behind), luminance(behind, getComputedStyle(el).backgroundColor)].sort((x, y) => y - x);
+    return (a + 0.05) / (b + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(3);
+});
+
+test("the Dashboard button on the organizers page takes an attendee to their tickets", async ({ page }) => {
+  await login(page, "attendee");
+  await page.goto("/organizers");
+  await page.getByRole("button", { name: "Dashboard" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/tickets$/);
+});
