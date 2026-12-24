@@ -86,7 +86,7 @@ class AuditTablePostgresTest extends PostgresIntegrationTest {
     void everyTableIsGranted() {
         assertThat(app().queryForList("""
                 select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-                where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relispartition
+                where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm') and not c.relispartition
                 and not has_table_privilege('ticket_app', c.oid, 'SELECT')""", String.class)).isEmpty();
     }
 }

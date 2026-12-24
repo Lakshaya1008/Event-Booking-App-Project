@@ -160,10 +160,17 @@ public class AuditLogService {
         }
     }
 
-    /** The table is partitioned, so without an order a page is grouped by class and month, not by time. */
+    /**
+     * Newest first unless another order is asked for: the table is partitioned, so without one a page is
+     * grouped by class and month. id is always the last key, because rows written in one transaction share
+     * a timestamp and pages would otherwise repeat or skip them.
+     */
     private static Pageable newestFirst(Pageable asked) {
-        return asked.isUnpaged() || asked.getSort().isSorted() ? asked
-                : PageRequest.of(asked.getPageNumber(), asked.getPageSize(), Sort.by(Sort.Direction.DESC, "createdAt"));
+        if (asked.isUnpaged()) {
+            return asked;
+        }
+        Sort order = asked.getSort().isSorted() ? asked.getSort() : Sort.by(Sort.Direction.DESC, "createdAt");
+        return PageRequest.of(asked.getPageNumber(), asked.getPageSize(), order.and(Sort.by("id")));
     }
 
     /** Returns all audit logs — ADMIN use only. */

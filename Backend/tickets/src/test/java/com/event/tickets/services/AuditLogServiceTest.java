@@ -148,12 +148,13 @@ class AuditLogServiceTest {
     @Test
     @DisplayName("lists newest first when the caller asks for no order, and keeps an order that is asked for")
     void newestFirst() {
-        Sort newest = Sort.by(Sort.Direction.DESC, "createdAt");
+        // id breaks the tie between rows written in one transaction, so pages do not repeat or skip rows
+        Sort newest = Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"));
         service.findAll(PageRequest.of(1, 20));
         verify(repository).findAll(PageRequest.of(1, 20, newest));
 
         Pageable asked = PageRequest.of(0, 5, Sort.by("action"));
         service.findAll(asked);
-        verify(repository).findAll(asked);
+        verify(repository).findAll(PageRequest.of(0, 5, Sort.by("action").and(Sort.by("id"))));
     }
 }
