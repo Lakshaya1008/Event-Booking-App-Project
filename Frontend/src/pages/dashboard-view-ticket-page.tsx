@@ -2,7 +2,7 @@ import { TicketDetails, TicketStatus } from "@/domain/domain";
 import { getTicket, getTicketQr } from "@/lib/api";
 import { format } from "date-fns";
 import { toIndiaClock } from "@/lib/time";
-import { Calendar, IndianRupee, MapPin, Tag, RefreshCw } from "lucide-react";
+import { Calendar, MapPin, Tag, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { useParams } from "react-router";
@@ -222,10 +222,9 @@ const DashboardViewTicketPage: React.FC = () => {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <IndianRupee className="w-5 text-purple-200" />
               <div>
                 <p className="font-semibold">Price Paid</p>
-                <p className="text-purple-200 text-sm">{(ticket.pricePaid ?? ticket.price).toFixed(2)}</p>
+                <p className="text-purple-200 text-sm">₹{(ticket.pricePaid ?? ticket.price).toFixed(2)}</p>
               </div>
             </div>
           </div>

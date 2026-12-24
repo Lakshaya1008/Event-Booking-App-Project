@@ -186,20 +186,24 @@ class Phase1RegressionTest {
     @Test
     @DisplayName("Tickets with the same purchase time come in a fixed order, so pages do not repeat or skip them")
     void ticketListBreaksTiesById() {
-        Ticket second = new Ticket();
-        second.setStatus(TicketStatusEnum.PURCHASED);
-        second.setTicketType(ticketTypeRepository.findById(ticketTypeId).orElseThrow());
-        second.setPurchaser(userRepository.findById(buyerId).orElseThrow());
-        UUID secondId = ticketRepository.save(second).getId();
-        jdbcTemplate.update("update tickets set created_at = now() where id in (?, ?)", ticketId, secondId);
+        // eight tied tickets, so the database cannot match the id order by chance
+        var expected = new java.util.ArrayList<UUID>(java.util.List.of(ticketId));
+        for (int i = 0; i < 7; i++) {
+            Ticket more = new Ticket();
+            more.setStatus(TicketStatusEnum.PURCHASED);
+            more.setTicketType(ticketTypeRepository.findById(ticketTypeId).orElseThrow());
+            more.setPurchaser(userRepository.findById(buyerId).orElseThrow());
+            expected.add(ticketRepository.save(more).getId());
+        }
+        jdbcTemplate.update("update tickets set created_at = now() where purchaser_id = ?", buyerId);
+        expected.sort(java.util.Comparator.comparing(UUID::toString));
 
         var sort = Sort.by(Sort.Direction.DESC, "createdAt");
-        var ids = java.util.stream.IntStream.range(0, 2)
+        var ids = java.util.stream.IntStream.range(0, expected.size())
                 .mapToObj(page -> ticketService.listTicketsForUser(buyerId, PageRequest.of(page, 1, sort))
                         .getContent().get(0).getId())
                 .toList();
-        assertThat(ids).containsExactlyElementsOf(
-                java.util.stream.Stream.of(ticketId, secondId).sorted(java.util.Comparator.comparing(UUID::toString)).toList());
+        assertThat(ids).containsExactlyElementsOf(expected);
     }
 
     @Test

@@ -6,7 +6,7 @@ import { SpringBootPagination, TicketSummary } from "@/domain/domain";
 import { listTickets } from "@/lib/api";
 import { toIndiaClock } from "@/lib/time";
 import { format } from "date-fns";
-import { AlertCircle, IndianRupee, Tag, Ticket } from "lucide-react";
+import { AlertCircle, Tag, Ticket } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { Link } from "react-router";
@@ -110,8 +110,7 @@ const DashboardListTickets: React.FC = () => {
 
                 {/* Price */}
                 <div className="flex items-center gap-2">
-                  <IndianRupee className="h-5 w-5 text-gray-400" />
-                  <p className="font-medium">{(ticketItem.pricePaid ?? ticketItem.ticketType.price).toFixed(2)}</p>
+                  <p className="font-medium">₹{(ticketItem.pricePaid ?? ticketItem.ticketType.price).toFixed(2)}</p>
                 </div>
 
                 {/* Ticket ID */}
