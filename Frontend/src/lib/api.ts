@@ -2,6 +2,7 @@ import {
   CreateEventRequest,
   EventDetails,
   EventSummary,
+  ErrorResponse,
   isErrorResponse,
   PublishedEventDetails,
   PublishedEventSummary,
@@ -20,12 +21,22 @@ import {
   UpdateTicketTypeDto,
 } from "@/domain/domain";
 
-// The backend's message, with a note for each wrong field, and a reference to quote if something broke
-function extractErrorMessage(responseBody: unknown): string {
-  if (!isErrorResponse(responseBody)) {
-    return "An unknown error occurred";
+/** Every failed call. `message` is ready to show; `status` (0 = no reply) and `code` are for behaviour. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
   }
-  const { code, message, requestId, fieldErrors } = responseBody;
+}
+
+export const SESSION_ENDED = "session-ended";
+
+// The backend's message, with a note for each wrong field, and a reference to quote if something broke
+function extractErrorMessage(body: ErrorResponse): string {
+  const { code, message, requestId, fieldErrors } = body;
   const notes = (fieldErrors ?? []).map((e) => `${e.field}: ${e.message}`);
   const reference =
     code === "INTERNAL_ERROR" && requestId
@@ -34,55 +45,72 @@ function extractErrorMessage(responseBody: unknown): string {
   return [message, ...notes, reference].filter(Boolean).join(" ");
 }
 
+async function request(
+  path: string,
+  {
+    token,
+    method = "GET",
+    body,
+  }: { token?: string; method?: string; body?: unknown } = {},
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: {
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(
+      "Couldn't reach the server. Check your connection and try again.",
+      0,
+    );
+  }
+  if (response.ok) return response;
+
+  if (response.status === 401) window.dispatchEvent(new Event(SESSION_ENDED));
+  // a proxy or a crashed server can answer with HTML instead of the error shape
+  const error: unknown = await response.json().catch(() => undefined);
+  if (isErrorResponse(error)) {
+    throw new ApiError(extractErrorMessage(error), response.status, error.code);
+  }
+  throw new ApiError(
+    "We're having trouble right now. Try again in a few minutes.",
+    response.status,
+  );
+}
+
+const json = async <T>(response: Promise<Response>): Promise<T> =>
+  (await response).json() as Promise<T>;
+
+/** `?page=…&size=…` with an optional sort */
+const paging = (page: number, size: number, sort?: string) =>
+  `page=${page}&size=${size}${sort ? `&sort=${encodeURIComponent(sort)}` : ""}`;
+
 export const createEvent = async (
   accessToken: string,
-  request: CreateEventRequest,
+  request_: CreateEventRequest,
 ): Promise<void> => {
-  const response = await fetch("/api/v1/events", {
+  await request("/api/v1/events", {
+    token: accessToken,
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(request),
+    body: request_,
   });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
 };
 
 export const updateEvent = async (
   accessToken: string,
   id: string,
-  request: UpdateEventRequest,
+  request_: UpdateEventRequest,
 ): Promise<void> => {
-  const response = await fetch(`/api/v1/events/${id}`, {
+  await request(`/api/v1/events/${id}`, {
+    token: accessToken,
     method: "PUT",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(request),
+    body: request_,
   });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
 };
 
 export const listEvents = async (
@@ -91,78 +119,29 @@ export const listEvents = async (
   size: number = 2,
   sort?: string,
 ): Promise<SpringBootPagination<EventSummary>> => {
-  const sortQuery = sort ? `&sort=${encodeURIComponent(sort)}` : "";
-  const response = await fetch(`/api/v1/events?page=${page}&size=${size}${sortQuery}`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
-
-  return responseBody as SpringBootPagination<EventSummary>;
+  return json(
+    request(`/api/v1/events?${paging(page, size, sort)}`, {
+      token: accessToken,
+    }),
+  );
 };
 
 export const getEvent = async (
   accessToken: string,
   id: string,
 ): Promise<EventDetails> => {
-  const response = await fetch(`/api/v1/events/${id}`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
-
-  return responseBody as EventDetails;
+  return json(request(`/api/v1/events/${id}`, { token: accessToken }));
 };
 
 export const deleteEvent = async (
   accessToken: string,
   id: string,
 ): Promise<void> => {
-  const response = await fetch(`/api/v1/events/${id}`, {
+  await request(`/api/v1/events/${id}`, {
+    token: accessToken,
     method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
   });
-
-  if (!response.ok) {
-    const responseBody = await response.json();
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
 };
-
 
 export const listPublishedEvents = async (
   accessToken: string | undefined,
@@ -170,32 +149,12 @@ export const listPublishedEvents = async (
   size: number = 4,
   sort?: string,
 ): Promise<SpringBootPagination<PublishedEventSummary>> => {
-  const sortQuery = sort ? `&sort=${encodeURIComponent(sort)}` : "";
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (accessToken) {
-    headers["Authorization"] = `Bearer ${accessToken}`;
-  }
-  const response = await fetch(`/api/v1/published-events?page=${page}&size=${size}${sortQuery}`, {
-    method: "GET",
-    headers,
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
-
-  return responseBody as SpringBootPagination<PublishedEventSummary>;
+  return json(
+    request(`/api/v1/published-events?${paging(page, size, sort)}`, {
+      token: accessToken,
+    }),
+  );
 };
-
 
 export const searchPublishedEvents = async (
   accessToken: string | undefined,
@@ -204,57 +163,20 @@ export const searchPublishedEvents = async (
   size: number = 4,
   sort?: string,
 ): Promise<SpringBootPagination<PublishedEventSummary>> => {
-  const sortQuery = sort ? `&sort=${encodeURIComponent(sort)}` : "";
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (accessToken) {
-    headers["Authorization"] = `Bearer ${accessToken}`;
-  }
-  const response = await fetch(
-    `/api/v1/published-events?q=${encodeURIComponent(query)}&page=${page}&size=${size}${sortQuery}`,
-    {
-      method: "GET",
-      headers,
-    },
+  return json(
+    request(
+      `/api/v1/published-events?q=${encodeURIComponent(query)}&${paging(page, size, sort)}`,
+      {
+        token: accessToken,
+      },
+    ),
   );
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
-
-  return responseBody as SpringBootPagination<PublishedEventSummary>;
 };
 
 export const getPublishedEvent = async (
   id: string,
 ): Promise<PublishedEventDetails> => {
-  const response = await fetch(`/api/v1/published-events/${id}`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
-
-  return responseBody as PublishedEventDetails;
+  return json(request(`/api/v1/published-events/${id}`));
 };
 
 export const purchaseTicket = async (
@@ -263,31 +185,14 @@ export const purchaseTicket = async (
   ticketTypeId: string,
   quantity: number = 1,
 ): Promise<PurchaseTicketResponse[]> => {
-  const request: PurchaseTicketRequest = { quantity };
-
-  const response = await fetch(
-    `/api/v1/events/${eventId}/ticket-types/${ticketTypeId}/tickets`,
-    {
+  const body: PurchaseTicketRequest = { quantity };
+  return json(
+    request(`/api/v1/events/${eventId}/ticket-types/${ticketTypeId}/tickets`, {
+      token: accessToken,
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(request),
-    },
+      body,
+    }),
   );
-
-  if (!response.ok) {
-    const responseBody = await response.json();
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
-
-  return await response.json() as PurchaseTicketResponse[];
 };
 
 export const listTickets = async (
@@ -296,211 +201,85 @@ export const listTickets = async (
   size: number = 8,
   sort?: string,
 ): Promise<SpringBootPagination<TicketSummary>> => {
-  const sortQuery = sort ? `&sort=${encodeURIComponent(sort)}` : "";
-  const response = await fetch(`/api/v1/tickets?page=${page}&size=${size}${sortQuery}`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
-
-  return responseBody as SpringBootPagination<TicketSummary>;
+  return json(
+    request(`/api/v1/tickets?${paging(page, size, sort)}`, {
+      token: accessToken,
+    }),
+  );
 };
 
 export const getTicket = async (
   accessToken: string,
   id: string,
 ): Promise<TicketDetails> => {
-  const response = await fetch(`/api/v1/tickets/${id}`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
-    }
-  }
-
-  return responseBody as TicketDetails;
+  return json(request(`/api/v1/tickets/${id}`, { token: accessToken }));
 };
 
 export const getTicketQr = async (
   accessToken: string,
   id: string,
 ): Promise<Blob> => {
-  const response = await fetch(`/api/v1/tickets/${id}/qr-codes`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-
-  if (response.ok) {
-    return await response.blob();
-  } else {
-    throw new Error("Unable to get ticket QR code");
-  }
+  return (
+    await request(`/api/v1/tickets/${id}/qr-codes`, { token: accessToken })
+  ).blob();
 };
 
 export const validateTicket = async (
   accessToken: string,
-  request: TicketValidationRequest,
+  request_: TicketValidationRequest,
 ): Promise<TicketValidationResponse> => {
-  const response = await fetch(`/api/v1/ticket-validations`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(request),
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    let message = "An unknown error occurred";
-    let code: string | undefined;
-    if (isErrorResponse(responseBody)) {
-      message = extractErrorMessage(responseBody);
-      code = responseBody.code;
-    } else {
-      console.error(JSON.stringify(responseBody));
-    }
-    // the scanner needs these to tell a refused ticket from a failed check
-    throw Object.assign(new Error(message), { status: response.status, code });
-  }
-
-  return responseBody as TicketValidationResponse;
+  return json(
+    request("/api/v1/ticket-validations", {
+      token: accessToken,
+      method: "POST",
+      body: request_,
+    }),
+  );
 };
 
-// Sales Dashboard
 export const getSalesDashboard = async (
   accessToken: string,
   eventId: string,
 ): Promise<SalesDashboard> => {
-  const response = await fetch(`/api/v1/events/${eventId}/sales-dashboard`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to fetch sales dashboard");
-    }
-  }
-
-  return responseBody as SalesDashboard;
+  return json(
+    request(`/api/v1/events/${eventId}/sales-dashboard`, {
+      token: accessToken,
+    }),
+  );
 };
 
-// Attendees Report
 export const getAttendeesReport = async (
   accessToken: string,
   eventId: string,
 ): Promise<AttendeesReport> => {
-  const response = await fetch(`/api/v1/events/${eventId}/attendees-report`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to fetch attendees report");
-    }
-  }
-
-  return responseBody as AttendeesReport;
+  return json(
+    request(`/api/v1/events/${eventId}/attendees-report`, {
+      token: accessToken,
+    }),
+  );
 };
 
-// Ticket Type CRUD Operations
 export const createTicketType = async (
   accessToken: string,
   eventId: string,
-  request: CreateTicketTypeDto,
+  request_: CreateTicketTypeDto,
 ): Promise<TicketTypeResponseDto> => {
-  const response = await fetch(`/api/v1/events/${eventId}/ticket-types`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(request),
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to create ticket type");
-    }
-  }
-
-  return responseBody as TicketTypeResponseDto;
+  return json(
+    request(`/api/v1/events/${eventId}/ticket-types`, {
+      token: accessToken,
+      method: "POST",
+      body: request_,
+    }),
+  );
 };
 
 export const listTicketTypes = async (
   accessToken: string,
   eventId: string,
 ): Promise<TicketTypeResponseDto[]> => {
-  const response = await fetch(`/api/v1/events/${eventId}/ticket-types`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to fetch ticket types");
-    }
-  }
-
-  return responseBody as TicketTypeResponseDto[];
+  return json(
+    request(`/api/v1/events/${eventId}/ticket-types`, { token: accessToken }),
+  );
 };
 
 export const getTicketType = async (
@@ -508,61 +287,26 @@ export const getTicketType = async (
   eventId: string,
   ticketTypeId: string,
 ): Promise<TicketTypeResponseDto> => {
-  const response = await fetch(
-    `/api/v1/events/${eventId}/ticket-types/${ticketTypeId}`,
-    {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-    },
+  return json(
+    request(`/api/v1/events/${eventId}/ticket-types/${ticketTypeId}`, {
+      token: accessToken,
+    }),
   );
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to fetch ticket type");
-    }
-  }
-
-  return responseBody as TicketTypeResponseDto;
 };
 
 export const updateTicketType = async (
   accessToken: string,
   eventId: string,
   ticketTypeId: string,
-  request: UpdateTicketTypeDto,
+  request_: UpdateTicketTypeDto,
 ): Promise<TicketTypeResponseDto> => {
-  const response = await fetch(
-    `/api/v1/events/${eventId}/ticket-types/${ticketTypeId}`,
-    {
+  return json(
+    request(`/api/v1/events/${eventId}/ticket-types/${ticketTypeId}`, {
+      token: accessToken,
       method: "PUT",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(request),
-    },
+      body: request_,
+    }),
   );
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to update ticket type");
-    }
-  }
-
-  return responseBody as TicketTypeResponseDto;
 };
 
 export const deleteTicketType = async (
@@ -570,29 +314,12 @@ export const deleteTicketType = async (
   eventId: string,
   ticketTypeId: string,
 ): Promise<void> => {
-  const response = await fetch(
-    `/api/v1/events/${eventId}/ticket-types/${ticketTypeId}`,
-    {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-    },
-  );
-
-  if (!response.ok) {
-    const responseBody = await response.json();
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to delete ticket type");
-    }
-  }
+  await request(`/api/v1/events/${eventId}/ticket-types/${ticketTypeId}`, {
+    token: accessToken,
+    method: "DELETE",
+  });
 };
 
-// Ticket Validation History
 export const getEventValidations = async (
   accessToken: string,
   eventId: string,
@@ -600,57 +327,21 @@ export const getEventValidations = async (
   size: number = 20,
   sort?: string,
 ): Promise<SpringBootPagination<TicketValidationResponse>> => {
-  const sortQuery = sort ? `&sort=${encodeURIComponent(sort)}` : "";
-  const response = await fetch(
-    `/api/v1/ticket-validations/events/${eventId}?page=${page}&size=${size}${sortQuery}`,
-    {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-    },
+  return json(
+    request(
+      `/api/v1/ticket-validations/events/${eventId}?${paging(page, size, sort)}`,
+      { token: accessToken },
+    ),
   );
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to fetch event validations");
-    }
-  }
-
-  return responseBody as SpringBootPagination<TicketValidationResponse>;
 };
 
 export const getTicketValidations = async (
   accessToken: string,
   ticketId: string,
 ): Promise<TicketValidationResponse[]> => {
-  const response = await fetch(
-    `/api/v1/ticket-validations/tickets/${ticketId}`,
-    {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-    },
+  return json(
+    request(`/api/v1/ticket-validations/tickets/${ticketId}`, {
+      token: accessToken,
+    }),
   );
-
-  const responseBody = await response.json();
-
-  if (!response.ok) {
-    if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
-    } else {
-      console.error(JSON.stringify(responseBody));
-      throw new Error("Failed to fetch ticket validations");
-    }
-  }
-
-  return responseBody as TicketValidationResponse[];
 };

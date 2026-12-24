@@ -1,16 +1,8 @@
-import { expect, Page, test } from "@playwright/test";
-import { DEMO, DEMO_PASSWORD, DemoRole } from "../support/env";
+import { expect, test } from "@playwright/test";
+import { DEMO, DemoRole } from "../support/env";
+import { login } from "../support/login";
 
 test.use({ viewport: { width: 360, height: 740 } });
-
-async function login(page: Page, role: DemoRole) {
-  await page.goto("/login");
-  await page.locator("#username").fill(DEMO.users[role].email);
-  await page.locator("#password").fill(DEMO_PASSWORD());
-  await page.locator("#kc-login").click();
-  // not just back on the site: /callback must have finished, or the next goto cuts the sign-in off
-  await page.waitForURL((url) => url.port === "3000" && url.pathname !== "/callback");
-}
 
 const pages: Partial<Record<DemoRole, string[]>> = {
   attendee: ["/", `/events/${DEMO.event}`, `/events/${DEMO.event}/purchase/${DEMO.general}`, "/dashboard/tickets"],
