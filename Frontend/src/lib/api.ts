@@ -45,6 +45,9 @@ function extractErrorMessage(body: ErrorResponse): string {
   return [message, ...notes, reference].filter(Boolean).join(" ");
 }
 
+const UNAVAILABLE =
+  "We're having trouble right now. Try again in a few minutes.";
+
 async function request(
   path: string,
   {
@@ -77,14 +80,22 @@ async function request(
   if (isErrorResponse(error)) {
     throw new ApiError(extractErrorMessage(error), response.status, error.code);
   }
-  throw new ApiError(
-    "We're having trouble right now. Try again in a few minutes.",
-    response.status,
-  );
+  throw new ApiError(UNAVAILABLE, response.status);
 }
 
-const json = async <T>(response: Promise<Response>): Promise<T> =>
-  (await response).json() as Promise<T>;
+// a reply can claim success and still be cut off, or be a proxy's own page
+async function read<T>(
+  reply: Promise<Response>,
+  body: (response: Response) => Promise<T>,
+): Promise<T> {
+  const response = await reply;
+  return body(response).catch(() => {
+    throw new ApiError(UNAVAILABLE, response.status);
+  });
+}
+
+const json = <T>(reply: Promise<Response>) =>
+  read<T>(reply, (response) => response.json() as Promise<T>);
 
 /** `?page=…&size=…` with an optional sort */
 const paging = (page: number, size: number, sort?: string) =>
@@ -219,9 +230,10 @@ export const getTicketQr = async (
   accessToken: string,
   id: string,
 ): Promise<Blob> => {
-  return (
-    await request(`/api/v1/tickets/${id}/qr-codes`, { token: accessToken })
-  ).blob();
+  return read(
+    request(`/api/v1/tickets/${id}/qr-codes`, { token: accessToken }),
+    (response) => response.blob(),
+  );
 };
 
 export const validateTicket = async (

@@ -3,7 +3,7 @@ import { getTicket, getTicketQr } from "@/lib/api";
 import { format } from "date-fns";
 import { toIndiaClock } from "@/lib/time";
 import { Calendar, MapPin, Tag, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { useParams } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,15 @@ const DashboardViewTicketPage: React.FC = () => {
   const [isTicketLoading, setIsTicketLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
   const [qrError, setQrError] = useState<string | undefined>();
+
+  // set once the page is left, so a late QR reply is dropped
+  const isGone = useRef(false);
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+    };
+  }, []);
 
   const { id } = useParams();
   const { isLoading, user } = useAuth();
@@ -44,6 +53,7 @@ const DashboardViewTicketPage: React.FC = () => {
       setQrError(undefined);
       
       const qrBlob = await getTicketQr(accessToken, ticketId);
+      if (isGone.current) return;
       const newQrUrl = URL.createObjectURL(qrBlob);
       setQrCodeUrl(newQrUrl);
     } catch (err) {

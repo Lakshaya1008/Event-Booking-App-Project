@@ -86,3 +86,67 @@ test("a ticket for an event with no date does not show 1970", async ({ page }) =
   await expect(page.getByText("Date TBD")).toBeVisible();
   await expect(page.getByText("1970")).toHaveCount(0);
 });
+
+const ended = { status: 401, json: { code: "UNAUTHENTICATED", message: "Please sign in." } };
+
+test("a session ending mid-form keeps what was typed", async ({ page }) => {
+  await login(page, "organizer");
+  await page.route("**/api/v1/events", (route) => route.fulfill(ended));
+  await page.goto("/dashboard/events/create");
+  const name = page.getByPlaceholder("Event Name");
+  await name.fill("Half written");
+  await page.locator("textarea").first().fill("Some hall");
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText("Your session ended.")).toBeVisible();
+  await expect(name).toHaveValue("Half written");
+});
+
+test("sign in again says so when the sign-in server cannot be reached", async ({ page }) => {
+  await login(page, "attendee");
+  await page.route("**/.well-known/openid-configuration", (route) => route.abort());
+  await page.route("**/api/v1/tickets?**", (route) => route.fulfill(ended));
+  await page.goto("/dashboard/tickets");
+  await page.getByRole("button", { name: "Sign in again" }).click();
+  await expect(page.getByText("Couldn't reach sign-in.")).toBeVisible();
+});
+
+test("a broken reply that claims success still reads plainly", async ({ page }) => {
+  await login(page, "attendee");
+  await page.route("**/api/v1/tickets?**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<html>Sign in to this Wi-Fi</html>" }),
+  );
+  await page.goto("/dashboard/tickets");
+  await expect(page.getByText("We're having trouble right now.")).toBeVisible();
+});
+
+test("a QR image arriving after leaving the page is not kept", async ({ page }) => {
+  let made = 0;
+  page.on("console", (message) => {
+    if (message.text() === "qr-made") made++;
+  });
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      console.log("qr-made");
+      return create(blob);
+    };
+  });
+  await login(page, "attendee");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/qr-codes", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/dashboard/tickets");
+  await page.locator('a[href^="/dashboard/tickets/"]').first().click();
+  const asked = page.waitForRequest("**/qr-codes");
+  await asked;
+  await page.getByRole("button", { name: "Back to Tickets" }).click();
+  await expect(page.getByRole("heading", { name: "Your Tickets" })).toBeVisible();
+  const arrived = page.waitForResponse("**/qr-codes");
+  release();
+  await (await arrived).finished();
+  await page.waitForTimeout(500); // long enough for the reply to be turned into an image
+  expect(made).toBe(0);
+});
