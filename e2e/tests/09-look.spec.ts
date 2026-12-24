@@ -99,3 +99,23 @@ test("the ticket type buttons still highlight on their row", async ({ page }) =>
   });
   expect(hovered).not.toBe(row);
 });
+
+test("staff see the result of a ticket code typed by hand", async ({ page }) => {
+  await login(page, "staff");
+  await page.goto("/dashboard/validate-qr");
+  await page.getByRole("button", { name: "Switch to Manual Entry" }).click();
+  await page.getByPlaceholder(/ticket UUID/).fill("00000000-0000-4000-8000-000000000000");
+  await page.getByRole("button", { name: "Validate Ticket" }).click();
+  const result = page.getByText("INVALID TICKET");
+  await expect(result).toBeAttached();
+  // "visible" is not enough: the panel was clipped by a box 0px tall
+  const height = await result.evaluate((el) => el.closest(".overflow-hidden")!.getBoundingClientRect().height);
+  expect(height).toBeGreaterThanOrEqual(150);
+});
+
+test("the Dashboard button on an event page takes an attendee to their tickets", async ({ page }) => {
+  await login(page, "attendee");
+  await page.goto(`/events/${DEMO.event}`);
+  await page.getByRole("button", { name: "Dashboard" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/tickets$/);
+});

@@ -175,7 +175,7 @@ const DashboardValidateQrPage: React.FC = () => {
         )}
 
         {/* Scanner Viewport */}
-        <div className="rounded-lg overflow-hidden mx-auto mb-8 relative">
+        <div className="rounded-lg overflow-hidden mx-auto mb-8 relative has-[>.absolute]:min-h-60">
           {!isManual && (
             <Scanner
               key={`scanner-${data}-${validationStatus}-${lastValidatedId}`}
