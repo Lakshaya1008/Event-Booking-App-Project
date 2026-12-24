@@ -45,7 +45,8 @@ class AuditTablePostgresTest extends PostgresIntegrationTest {
                 "update audit_log set details = 'x'", "delete from audit_log", "truncate audit_log",
                 "update audit_security_meta set ip_address = 'x'", "delete from audit_security_meta",
                 "delete from audit_logs_legacy", "delete from audit_actions", "create table nope (id int)"}) {
-            assertThatThrownBy(() -> app().execute(sql)).as(sql).hasStackTraceContaining("ERROR");
+            // the grant itself must refuse, not only the trigger
+            assertThatThrownBy(() -> app().execute(sql)).as(sql).hasStackTraceContaining("permission denied");
         }
     }
 

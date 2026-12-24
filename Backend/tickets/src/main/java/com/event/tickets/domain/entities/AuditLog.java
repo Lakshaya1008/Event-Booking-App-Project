@@ -107,8 +107,11 @@ public class AuditLog {
     category = action.category();
     retentionClass = action.retention();
     outcome = action.outcome();
-    actorType = actor != null && SystemUser.SYSTEM_USER_UUID.equals(actor.getId()) ? "SYSTEM_JOB" : "USER";
     operationId = cut(MDC.get(RequestIds.LOG_KEY), 64);
+    // The system user also stands in for a visitor who has no account yet, so only work with no
+    // request behind it is a job.
+    boolean job = operationId == null && actor != null && SystemUser.SYSTEM_USER_UUID.equals(actor.getId());
+    actorType = job ? "SYSTEM_JOB" : "USER";
     if (!"SECURITY".equals(category)) {
       ipAddress = null;
       userAgent = null;

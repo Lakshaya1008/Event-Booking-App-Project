@@ -58,7 +58,7 @@ Passwords are only read the first time. If you change `KEYCLOAK_ADMIN_PASSWORD`,
 
 This stack is for local use: it runs the backend with the `demo` profile instead of `prod` (so error messages are returned to clients and there is no rate limiting), and all demo accounts share one password (one is ADMIN). Its ports are open to this computer only, so other devices on your network cannot reach it. Do not change that.
 
-The backend connects to PostgreSQL as `ticket_app`, which cannot change the schema and can only add to and read the audit log. The `db-setup` service gives that user its password (`DB_APP_PASSWORD`) on every start; the migrations run as `postgres`.
+The backend connects to PostgreSQL as `ticket_app`, which cannot change the schema and can only add to and read the audit log. The `db-setup` service gives that user its password (`DB_APP_PASSWORD`) on every start; the migrations run as `postgres`. The backend container still holds the `postgres` password for those migrations, so this protects the audit log against SQL injection, not against someone who takes over the backend itself; a separate migration step removes that later.
 
 Nothing has a default password: compose refuses to start with a blank value, and the app refuses to start without `DB_PASSWORD` and `KEYCLOAK_ADMIN_PASSWORD`.
 

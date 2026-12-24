@@ -65,13 +65,17 @@ public abstract class PostgresIntegrationTest {
         try (Connection c = DriverManager.getConnection(serverUrl(), user(), password());
              Statement s = c.createStatement()) {
             s.execute("do $$ begin if not exists (select 1 from pg_roles where rolname = '" + APP_USER
-                    + "') then create role " + APP_USER + "; end if; end $$");
-            s.execute("alter role " + APP_USER + " login password '" + APP_USER + "'");
+                    + "') then create role " + APP_USER + "; end if; "
+                    // Roles belong to the whole server: a user that can already log in keeps its password.
+                    + "if not (select rolcanlogin from pg_roles where rolname = '" + APP_USER
+                    + "') then alter role " + APP_USER + " login password '" + APP_USER + "'; end if; end $$");
         }
     }
 
     /** Creates an empty database on the test server and returns its JDBC URL. */
     static String createDatabase(String name) throws SQLException {
+        // The migrations grant rights to the app user, so it must exist whichever test runs first.
+        createAppUser();
         try (Connection c = DriverManager.getConnection(serverUrl(), user(), password());
              Statement s = c.createStatement()) {
             s.execute("create database \"" + name + "\"");
@@ -93,7 +97,6 @@ public abstract class PostgresIntegrationTest {
         if (sharedDatabaseUrl == null) {
             String name = "tickets_test_" + UUID.randomUUID().toString().replace("-", "");
             try {
-                createAppUser();
                 sharedDatabaseUrl = createDatabase(name);
             } catch (SQLException e) {
                 throw new IllegalStateException("Cannot create a database on the test server " + serverUrl()
