@@ -34,7 +34,7 @@ import {
   Tag,
   Trash,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { Link } from "react-router";
 
@@ -57,14 +57,7 @@ const DashboardListEventsPage: React.FC = () => {
   >();
   const [isFetching, setIsFetching] = useState(false);
 
-  useEffect(() => {
-    if (isLoading || !user?.access_token) {
-      return;
-    }
-    refreshEvents(user.access_token);
-  }, [isLoading, user, page, size, sort]);
-
-  const refreshEvents = async (accessToken: string) => {
+  const refreshEvents = useCallback(async (accessToken: string) => {
     try {
       setIsFetching(true);
       setEvents(await listEvents(accessToken, page, size, sort));
@@ -79,7 +72,17 @@ const DashboardListEventsPage: React.FC = () => {
     } finally {
       setIsFetching(false);
     }
-  };
+  }, [page, size, sort]);
+
+  useEffect(() => {
+    if (isLoading || !user?.access_token) {
+      return;
+    }
+    const load = async () => {
+      await refreshEvents(user.access_token);
+    };
+    load();
+  }, [isLoading, user, refreshEvents]);
 
   const formatDate = (date?: Date) => {
     if (!date) {
@@ -107,15 +110,15 @@ const DashboardListEventsPage: React.FC = () => {
   const formatStatusBadge = (status: EventStatusEnum) => {
     switch (status) {
       case EventStatusEnum.DRAFT:
-        return "bg-gray-700 text-gray-200";
+        return "bg-muted text-foreground";
       case EventStatusEnum.PUBLISHED:
-        return "bg-green-700 text-green-100";
+        return "bg-success text-primary-foreground";
       case EventStatusEnum.CANCELLED:
-        return "bg-red-700 text-red-100";
+        return "bg-destructive text-primary-foreground";
       case EventStatusEnum.COMPLETED:
-        return "bg-blue-700 text-blue-100";
+        return "bg-accent text-accent-foreground";
       default:
-        return "bg-gray-700 text-gray-200";
+        return "bg-muted text-foreground";
     }
   };
 
@@ -155,8 +158,8 @@ const DashboardListEventsPage: React.FC = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-black text-white">
-        <Alert variant="destructive" className="bg-gray-900 border-red-700">
+      <div className="min-h-screen bg-background text-foreground">
+        <Alert variant="destructive" className="bg-card border-destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
@@ -167,14 +170,14 @@ const DashboardListEventsPage: React.FC = () => {
 
   if (isFetching) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
         <p>Loading...</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-black min-h-screen text-white">
+    <div className="bg-background min-h-screen text-foreground">
       <NavBar />
 
       <div className="max-w-lg mx-auto px-4">
@@ -186,7 +189,7 @@ const DashboardListEventsPage: React.FC = () => {
           </div>
           <div>
             <Link to="/dashboard/events/create">
-              <Button className="bg-purple-700 hover:bg-purple-500 cursor-pointer">
+              <Button className="cursor-pointer">
                 Create Event
               </Button>
             </Link>
@@ -196,7 +199,7 @@ const DashboardListEventsPage: React.FC = () => {
         {/* Event Cards */}
         <div className="space-y-2">
           {events?.content.map((eventItem) => (
-            <Card className="bg-gray-900 border-gray-700 text-white">
+            <Card className="bg-card border-border text-foreground">
               <CardHeader>
                 <div className="flex justify-between">
                   <h3 className="font-bold text-xl">{eventItem.name}</h3>
@@ -210,13 +213,13 @@ const DashboardListEventsPage: React.FC = () => {
               <CardContent className="space-y-4">
                 {/* Event Start & End */}
                 <div className="flex space-x-2">
-                  <Calendar className="h-5 w-5 text-gray-400" />
+                  <Calendar className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <p className="font-medium">
                       {formatDate(eventItem.start)} to{" "}
                       {formatDate(eventItem.end)}
                     </p>
-                    <p className="text-gray-400">
+                    <p className="text-muted-foreground">
                       {formatTime(eventItem.start)} -{" "}
                       {formatTime(eventItem.end)}
                     </p>
@@ -224,30 +227,30 @@ const DashboardListEventsPage: React.FC = () => {
                 </div>
                 {/* Sales start and end */}
                 <div className="flex space-x-2">
-                  <Clock className="h-5 w-5 text-gray-400" />
+                  <Clock className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <h4 className="font-medium">Sales Period</h4>
-                    <p className="text-gray-400">
+                    <p className="text-muted-foreground">
                       {formatDate(eventItem.salesStart)} to{" "}
                       {formatDate(eventItem.salesEnd)}
                     </p>
                   </div>
                 </div>
                 <div className="flex space-x-2">
-                  <MapPin className="h-5 w-5 text-gray-400" />
+                  <MapPin className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <p className="font-medium">{eventItem.venue}</p>
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <Tag className="h-5 w-5 text-gray-400" />
+                  <Tag className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <h4 className="font-medium">Ticket Types</h4>
                     <ul>
                       {eventItem.ticketTypes.map((ticketType) => (
                         <li
                           key={ticketType.id}
-                          className="flex gap-2 text-gray-400"
+                          className="flex gap-2 text-muted-foreground"
                         >
                           <span>{ticketType.name}</span>
                           <span>₹{ticketType.price}</span>
@@ -261,7 +264,7 @@ const DashboardListEventsPage: React.FC = () => {
                 <Link to={`/dashboard/events/${eventItem.id}/sales-dashboard`}>
                   <Button
                     type="button"
-                    className="bg-blue-700 hover:bg-blue-500 cursor-pointer"
+                    variant="secondary" className="cursor-pointer"
                   >
                     Sales
                   </Button>
@@ -269,7 +272,7 @@ const DashboardListEventsPage: React.FC = () => {
                 <Link to={`/dashboard/events/${eventItem.id}/attendees-report`}>
                   <Button
                     type="button"
-                    className="bg-teal-700 hover:bg-teal-500 cursor-pointer"
+                    variant="outline" className="cursor-pointer"
                   >
                     Attendees
                   </Button>
@@ -277,14 +280,14 @@ const DashboardListEventsPage: React.FC = () => {
                 <Link to={`/dashboard/events/update/${eventItem.id}`}>
                   <Button
                     type="button"
-                    className="bg-gray-700 hover:bg-gray-500 cursor-pointer"
+                    variant="outline" className="cursor-pointer"
                   >
                     <Edit />
                   </Button>
                 </Link>
                 <Button
                   type="button"
-                  className="bg-red-700/80 hover:bg-red-500 cursor-pointer"
+                  variant="destructive" className="cursor-pointer"
                   onClick={() => handleOpenDeleteEventDialog(eventItem)}
                 >
                   <Trash />
@@ -293,7 +296,7 @@ const DashboardListEventsPage: React.FC = () => {
             </Card>
           ))}
           {events && events.content.length === 0 && (
-            <div className="text-center text-gray-400 py-10">No events yet.</div>
+            <div className="text-center text-muted-foreground py-10">No events yet.</div>
           )}
         </div>
       </div>
@@ -312,7 +315,7 @@ const DashboardListEventsPage: React.FC = () => {
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteEventError && (
-            <Alert variant="destructive" className="border-red-700">
+            <Alert variant="destructive" className="border-destructive">
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Error</AlertTitle>
               <AlertDescription>{deleteEventError}</AlertDescription>

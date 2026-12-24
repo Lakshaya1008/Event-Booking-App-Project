@@ -17,12 +17,12 @@ const NavBar: React.FC = () => {
   const { isOrganizer } = useRoles();
 
   return (
-    <div className="bg-gray-950 border-b border-gray-800 text-white">
+    <div className="bg-background border-b border-border text-foreground">
       <div className="container mx-auto p-4">
         <div className="flex justify-between items-center">
           <div className="flex gap-10 md:gap-20 items-center">
-            <h1 className="text-xl font-bold">Event Ticket Platform</h1>
-            <div className="text-gray-300 flex gap-8">
+            <h1 className="text-xl font-bold">Calvori</h1>
+            <div className="text-muted-foreground flex gap-8">
               {isOrganizer && <Link to="/dashboard/events">Events</Link>}
               <Link to="/dashboard/tickets">Tickets</Link>
             </div>
@@ -31,24 +31,24 @@ const NavBar: React.FC = () => {
           <DropdownMenu>
             <DropdownMenuTrigger>
               <Avatar className="h-8 w-8">
-                <AvatarFallback className="bg-gray-700">
+                <AvatarFallback className="bg-muted">
                   {user?.profile?.preferred_username?.slice(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
             </DropdownMenuTrigger>
             <DropdownMenuContent
-              className="w-56 bg-gray-900 border-gray-700 text-white"
+              className="w-56 bg-card border-border text-foreground"
               align="end"
             >
               <DropdownMenuLabel className="font-normal">
                 <p className="text-sm font-medium">
                   {user?.profile?.preferred_username}
                 </p>
-                <p className="text-sm text-gray-400">{user?.profile?.email}</p>
+                <p className="text-sm text-muted-foreground">{user?.profile?.email}</p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                className="hover:bg-gray-800"
+                className="bg-muted"
                 onClick={() => signoutRedirect()}
               >
                 <LogOut />

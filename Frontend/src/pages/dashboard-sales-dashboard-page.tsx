@@ -34,17 +34,17 @@ const DashboardSalesDashboardPage: React.FC = () => {
   }, [eventId, isLoading, user?.access_token]);
 
   if (isLoading) {
-    return <div className="min-h-screen bg-black text-white flex items-center justify-center">Loading...</div>;
+    return <div className="min-h-screen bg-background text-foreground flex items-center justify-center">Loading...</div>;
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <NavBar />
       <div className="container mx-auto px-4 py-8 max-w-3xl">
         <h1 className="text-2xl font-bold mb-6">Sales Dashboard</h1>
 
         {error && (
-          <Alert variant="destructive" className="bg-gray-900 border-red-700 mb-6">
+          <Alert variant="destructive" className="bg-card border-destructive mb-6">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
@@ -53,21 +53,21 @@ const DashboardSalesDashboardPage: React.FC = () => {
 
         {data && (
           <div className="space-y-4">
-            <Card className="bg-gray-900 border-gray-700 text-white">
+            <Card className="bg-card border-border text-foreground">
               <CardHeader>
                 <CardTitle>{data.eventName}</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-gray-800 p-4 rounded">
-                    <p className="text-sm text-gray-400">Total Tickets Sold</p>
+                  <div className="bg-background p-4 rounded">
+                    <p className="text-sm text-muted-foreground">Total Tickets Sold</p>
                     <p className="text-2xl font-bold">{data.totalTicketsSold}</p>
                   </div>
-                  <div className="bg-gray-800 p-4 rounded">
-                    <p className="text-sm text-gray-400">Total Revenue</p>
+                  <div className="bg-background p-4 rounded">
+                    <p className="text-sm text-muted-foreground">Total Revenue</p>
                     <p className="text-2xl font-bold">₹{data.totalRevenueFinal.toFixed(2)}</p>
                     {data.totalDiscountGiven > 0 && (
-                      <p className="text-sm text-gray-400">
+                      <p className="text-sm text-muted-foreground">
                         After ₹{data.totalDiscountGiven.toFixed(2)} in discounts
                       </p>
                     )}
@@ -76,19 +76,19 @@ const DashboardSalesDashboardPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="bg-gray-900 border-gray-700 text-white">
+            <Card className="bg-card border-border text-foreground">
               <CardHeader>
                 <CardTitle>By Ticket Type</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 {data.ticketTypeBreakdown.map((t) => (
-                  <div key={t.ticketTypeName} className="bg-gray-800 p-4 rounded">
+                  <div key={t.ticketTypeName} className="bg-background p-4 rounded">
                     <div className="flex justify-between">
                       <p className="font-semibold">{t.ticketTypeName}</p>
-                      <p className="text-sm text-gray-300">₹{t.basePrice.toFixed(2)}</p>
+                      <p className="text-sm text-muted-foreground">₹{t.basePrice.toFixed(2)}</p>
                     </div>
-                    <div className="text-sm text-gray-300">Sold: {t.sold} / {t.totalAvailable} | Remaining: {t.remaining}</div>
-                    <div className="text-sm text-gray-300">Revenue: ₹{t.revenueFinal.toFixed(2)}</div>
+                    <div className="text-sm text-muted-foreground">Sold: {t.sold} / {t.totalAvailable} | Remaining: {t.remaining}</div>
+                    <div className="text-sm text-muted-foreground">Revenue: ₹{t.revenueFinal.toFixed(2)}</div>
                   </div>
                 ))}
               </CardContent>

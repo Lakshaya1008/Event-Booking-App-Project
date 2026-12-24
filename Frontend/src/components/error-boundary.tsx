@@ -27,10 +27,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 text-red-700">
+        <div className="flex flex-col items-center justify-center min-h-screen bg-background text-destructive">
           <h1 className="text-2xl font-bold mb-2">Something went wrong.</h1>
           <p className="mb-4">{this.state.error?.message || "An unexpected error occurred."}</p>
-          <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={() => window.location.reload()}>Reload</button>
+          <button className="px-4 py-2 bg-primary text-primary-foreground rounded" onClick={() => window.location.reload()}>Reload</button>
         </div>
       );
     }

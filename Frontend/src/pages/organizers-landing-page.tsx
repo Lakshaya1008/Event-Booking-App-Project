@@ -13,7 +13,7 @@ const OrganizersLandingPage: React.FC = () => {
   }
 
   return (
-    <div className="bg-black min-h-screen text-white">
+    <div className="bg-background min-h-screen text-foreground">
       {/* Nav */}
       <div className="flex justify-end p-4 container mx-auto">
         {isAuthenticated ? (
@@ -41,10 +41,10 @@ const OrganizersLandingPage: React.FC = () => {
       </div>
 
       <main className="container mx-auto px-4 py-16">
-        <div className="grid grid-cols-2 gap-8 max-w-5xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
           {/* Left Column */}
           <div className="space-y-4">
-            <h1 className="text-5xl font-bold">
+            <h1 className="font-heading text-4xl md:text-5xl font-extrabold">
               Create, Manage, and Sell Events Tickets with Ease
             </h1>
             <p className="text-xl">
@@ -62,13 +62,7 @@ const OrganizersLandingPage: React.FC = () => {
             </div>
           </div>
           {/* Right Column */}
-          <div className="bg-gray-600 rounded-lg aspect-square w-full max-w-sm overflow-hidden">
-            <img
-              src="organizers-landing-hero.png"
-              alt="A busy concert"
-              className="w-full h-full object-cover"
-            />
-          </div>
+          <div className="bg-primary rounded-lg aspect-square w-full max-w-sm hidden md:block" />
         </div>
       </main>
     </div>

@@ -91,7 +91,7 @@ const AttendeeLandingPage: React.FC = () => {
   }
 
   return (
-    <div className="bg-black min-h-screen text-white">
+    <div className="bg-background min-h-screen text-foreground">
       {/* Nav */}
       <div className="flex justify-end p-4 container mx-auto">
         {isAuthenticated ? (
@@ -119,18 +119,18 @@ const AttendeeLandingPage: React.FC = () => {
       </div>
       {/* Hero */}
       <div className="container mx-auto px-4 mb-8">
-        <div className="bg-[url(/organizers-landing-hero.png)] bg-cover min-h-[200px] rounded-lg bg-bottom md:min-h-[250px]">
-          <div className="bg-black/45 min-h-[200px] md:min-h-[250px] p-15 md:p-20">
-            <h1 className="text-2xl font-bold mb-4">
+        <div className="on-navy bg-primary text-primary-foreground rounded-lg">
+          <div className="min-h-[200px] md:min-h-[250px] p-6 md:p-20">
+            <h1 className="font-heading text-3xl font-extrabold mb-4">
               Find Tickets to Your Next Event
             </h1>
             <div className="flex gap-2 max-w-lg">
               <Input
-                className="bg-white text-black"
+                className="bg-card text-foreground"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <Button onClick={() => startSearch(query.trim())}>
+              <Button variant="secondary" aria-label="Search" onClick={() => startSearch(query.trim())}>
                 <Search />
               </Button>
             </div>
@@ -140,7 +140,7 @@ const AttendeeLandingPage: React.FC = () => {
 
       {error && (
         <div className="px-4 pb-4">
-          <Alert variant="destructive" className="bg-gray-900 border-red-700">
+          <Alert variant="destructive" className="bg-card border-destructive">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
@@ -149,7 +149,7 @@ const AttendeeLandingPage: React.FC = () => {
       )}
 
       {isFetching && !publishedEvents && (
-        <div className="text-center text-gray-400 py-10">Loading...</div>
+        <div className="text-center text-muted-foreground py-10">Loading...</div>
       )}
 
       {/* Published Event Cards */}
@@ -162,7 +162,7 @@ const AttendeeLandingPage: React.FC = () => {
         ))}
       </div>
       {publishedEvents && publishedEvents.content.length === 0 && (
-        <div className="text-center text-gray-400 py-10">No events found.</div>
+        <div className="text-center text-muted-foreground py-10">No events found.</div>
       )}
 
       {publishedEvents && publishedEvents.content.length > 0 && (

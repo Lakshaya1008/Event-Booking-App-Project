@@ -36,17 +36,17 @@ const DashboardAttendeesReportPage: React.FC = () => {
   }, [eventId, isLoading, user?.access_token]);
 
   if (isLoading) {
-    return <div className="min-h-screen bg-black text-white flex items-center justify-center">Loading...</div>;
+    return <div className="min-h-screen bg-background text-foreground flex items-center justify-center">Loading...</div>;
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <NavBar />
       <div className="container mx-auto px-4 py-8 max-w-3xl">
         <h1 className="text-2xl font-bold mb-6">Attendees Report</h1>
 
         {error && (
-          <Alert variant="destructive" className="bg-gray-900 border-red-700 mb-6">
+          <Alert variant="destructive" className="bg-card border-destructive mb-6">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
@@ -55,32 +55,32 @@ const DashboardAttendeesReportPage: React.FC = () => {
 
         {data && (
           <div className="space-y-4">
-            <Card className="bg-gray-900 border-gray-700 text-white">
+            <Card className="bg-card border-border text-foreground">
               <CardHeader>
                 <CardTitle>{data.eventName}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="bg-gray-800 p-4 rounded">
-                  <p className="text-sm text-gray-400">Total Attendees</p>
+                <div className="bg-background p-4 rounded">
+                  <p className="text-sm text-muted-foreground">Total Attendees</p>
                   <p className="text-2xl font-bold">{data.totalAttendees}</p>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="bg-gray-900 border-gray-700 text-white">
+            <Card className="bg-card border-border text-foreground">
               <CardHeader>
                 <CardTitle>Attendees</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 {data.attendees.map((a, idx) => (
-                  <div key={idx} className="bg-gray-800 p-4 rounded">
-                    <div className="flex justify-between">
+                  <div key={idx} className="bg-background p-4 rounded">
+                    <div className="flex flex-wrap justify-between gap-x-4">
                       <p className="font-semibold">{a.attendeeName}</p>
-                      <p className="text-sm text-gray-300">{a.attendeeEmail}</p>
+                      <p className="text-sm text-muted-foreground">{a.attendeeEmail}</p>
                     </div>
-                    <div className="text-sm text-gray-300">Type: {a.ticketType} | Status: {a.ticketStatus}</div>
-                    <div className="text-sm text-gray-300">Purchased: {a.purchaseDate && format(toIndiaClock(a.purchaseDate), "PPP 'at' p")}</div>
-                    <div className="text-sm text-gray-300">Validations: {a.validationCount}</div>
+                    <div className="text-sm text-muted-foreground">Type: {a.ticketType} | Status: {a.ticketStatus}</div>
+                    <div className="text-sm text-muted-foreground">Purchased: {a.purchaseDate && format(toIndiaClock(a.purchaseDate), "PPP 'at' p")}</div>
+                    <div className="text-sm text-muted-foreground">Validations: {a.validationCount}</div>
                   </div>
                 ))}
               </CardContent>

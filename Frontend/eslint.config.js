@@ -17,8 +17,7 @@ export default tseslint.config({ ignores: ["dist"] }, eslintConfigPrettier, {
     "react-refresh": reactRefresh,
   },
   rules: {
-    "react-hooks/rules-of-hooks": "error",
-    "react-hooks/exhaustive-deps": "warn",
+    ...reactHooks.configs.flat.recommended.rules,
     "react-refresh/only-export-components": [
       "warn",
       { allowConstantExport: true },

@@ -1,4 +1,3 @@
-import RandomEventImage from "@/components/random-event-image";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -17,7 +16,8 @@ const PublishedEventsPage: React.FC = () => {
     useAuth();
   const navigate = useNavigate();
   const { id } = useParams();
-  const [error, setError] = useState<string | undefined>();
+  const [loadError, setError] = useState<string | undefined>();
+  const error = id ? loadError : "ID must be provided!";
   const [publishedEvent, setPublishedEvent] = useState<
     PublishedEventDetails | undefined
   >();
@@ -27,7 +27,6 @@ const PublishedEventsPage: React.FC = () => {
 
   useEffect(() => {
     if (!id) {
-      setError("ID must be provided!");
       return;
     }
 
@@ -53,8 +52,8 @@ const PublishedEventsPage: React.FC = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-black text-white">
-        <Alert variant="destructive" className="bg-gray-900 border-red-700">
+      <div className="min-h-screen bg-background text-foreground">
+        <Alert variant="destructive" className="bg-card border-destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
@@ -68,7 +67,7 @@ const PublishedEventsPage: React.FC = () => {
   }
 
   return (
-    <div className="bg-black min-h-screen text-white">
+    <div className="bg-background min-h-screen text-foreground">
       {/* Nav */}
       <div className="flex justify-end p-4 container mx-auto">
         {isAuthenticated ? (
@@ -97,28 +96,27 @@ const PublishedEventsPage: React.FC = () => {
 
       <main className="container mx-auto px-4 py-16">
         {/* Header */}
-        <div className="grid grid-cols-2 gap-8 max-w-5xl mx-auto mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto mb-8">
           {/* Left Column */}
           <div className="space-y-4">
-            <h1 className="text-3xl font-bold">{publishedEvent?.name}</h1>
-            <p className="text-lg flex gap-2 text-gray-300">
+            <h1 className="font-heading text-3xl font-extrabold">{publishedEvent?.name}</h1>
+            <p className="text-lg flex gap-2 text-muted-foreground">
               <MapPin />
               {publishedEvent?.venue}
             </p>
           </div>
           {/* Right Column */}
-          <div className="bg-gray-600 rounded-lg w-full max-w-sm overflow-hidden">
-            <RandomEventImage />
+          <div className="bg-primary rounded-lg w-full max-w-sm min-h-40">
           </div>
         </div>
 
         <h2 className="text-2xl font-bold mb-6">Available Tickets</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-col md:flex-row gap-2">
           {/* Left */}
-          <div className="w-1/2">
+          <div className="md:w-1/2">
             {publishedEvent?.ticketTypes?.map((ticketType) => (
               <Card
-                className="bg-gray-800 border-gray-600 hover:bg-gray-700 text-white cursor-pointer gap-0 mb-2"
+                className={`cursor-pointer gap-0 mb-2 hover:bg-accent ${ticketType.id === selectedTicketType?.id ? "bg-accent border-primary" : ""}`}
                 key={ticketType.id}
                 onClick={() => setSelectedTicketType(ticketType)}
               >
@@ -131,7 +129,7 @@ const PublishedEventsPage: React.FC = () => {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-gray-300 text-sm">
+                  <p className="text-muted-foreground text-sm">
                     {ticketType.description}
                   </p>
                 </CardContent>
@@ -140,8 +138,8 @@ const PublishedEventsPage: React.FC = () => {
           </div>
 
           {/* Right */}
-          <div className="w-1/2 text-white">
-            <div className="bg-gray-800 rounded-lg p-6 border border-gray-600">
+          <div className="md:w-1/2">
+            <div className="bg-background rounded-lg p-6 border border-border">
               <h2 className="text-2xl font-bold">{selectedTicketType?.name}</h2>
               <div className="mb-6">
                 <span className="text-3xl font-bold">
@@ -149,14 +147,14 @@ const PublishedEventsPage: React.FC = () => {
                 </span>
               </div>
               <div className="mb-6">
-                <p className="text-gray-300">
+                <p className="text-muted-foreground">
                   {selectedTicketType?.description}
                 </p>
               </div>
               <Link
                 to={`/events/${publishedEvent?.id}/purchase/${selectedTicketType?.id}`}
               >
-                <Button className="w-full bg-purple-600 hover:bg-purple-700 cursor-pointer">
+                <Button className="w-full cursor-pointer">
                   Purchase Ticket
                 </Button>
               </Link>

@@ -32,13 +32,13 @@ const DashboardValidationsByTicketPage: React.FC = () => {
   }, [ticketId, isLoading, user?.access_token]);
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <NavBar />
       <div className="container mx-auto px-4 py-8 max-w-3xl">
         <h1 className="text-2xl font-bold mb-6">Ticket Validations</h1>
 
         {error && (
-          <Alert variant="destructive" className="bg-gray-900 border-red-700 mb-6">
+          <Alert variant="destructive" className="bg-card border-destructive mb-6">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
@@ -47,18 +47,18 @@ const DashboardValidationsByTicketPage: React.FC = () => {
 
         <div className="space-y-2">
           {data?.map((v, idx) => (
-            <Card key={`${v.ticketId}-${idx}`} className="bg-gray-900 border-gray-700">
+            <Card key={`${v.ticketId}-${idx}`} className="bg-card border-border">
               <CardHeader>
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-base flex items-center gap-2">
-                    <ScanLine className="h-4 w-4 text-gray-400" />
+                    <ScanLine className="h-4 w-4 text-muted-foreground" />
                     Ticket {v.ticketId}
                   </CardTitle>
                   <span className="text-sm">{v.status}</span>
                 </div>
               </CardHeader>
               <CardContent>
-                <p className="text-gray-400 text-sm">Validation recorded.</p>
+                <p className="text-muted-foreground text-sm">Validation recorded.</p>
               </CardContent>
             </Card>
           ))}
