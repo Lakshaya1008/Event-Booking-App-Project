@@ -53,6 +53,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -98,6 +99,7 @@ class Phase1RegressionTest {
 
     @MockitoBean private KeycloakAdminService keycloakAdminService;
     @MockitoBean private EmailService emailService;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     private UUID organizerId;
     private UUID buyerId;
@@ -164,6 +166,44 @@ class Phase1RegressionTest {
                 .map(ticketMapper::toListTicketResponseDto);
         assertThat(page.getContent()).hasSize(1);
         assertThat(page.getContent().get(0).getTicketType().getName()).isEqualTo("General");
+        assertThat(page.getContent().get(0).getEventName()).startsWith("Concert");
+        assertThat(page.getContent().get(0).getEventStart()).isNotNull();
+        assertThat(page.getContent().get(0).getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("My Tickets keeps showing the amount paid after the ticket type's price changes")
+    void ticketListShowsAmountPaid() {
+        TicketType type = ticketTypeRepository.findById(ticketTypeId).orElseThrow();
+        type.setPrice(new BigDecimal("80.00"));
+        ticketTypeRepository.save(type);
+
+        var dto = ticketService.listTicketsForUser(buyerId, PageRequest.of(0, 10))
+                .map(ticketMapper::toListTicketResponseDto).getContent().get(0);
+        assertThat(dto.getPricePaid()).isEqualByComparingTo("50.00");
+    }
+
+    @Test
+    @DisplayName("Tickets with the same purchase time come in a fixed order, so pages do not repeat or skip them")
+    void ticketListBreaksTiesById() {
+        // eight tied tickets, so the database cannot match the id order by chance
+        var expected = new java.util.ArrayList<UUID>(java.util.List.of(ticketId));
+        for (int i = 0; i < 7; i++) {
+            Ticket more = new Ticket();
+            more.setStatus(TicketStatusEnum.PURCHASED);
+            more.setTicketType(ticketTypeRepository.findById(ticketTypeId).orElseThrow());
+            more.setPurchaser(userRepository.findById(buyerId).orElseThrow());
+            expected.add(ticketRepository.save(more).getId());
+        }
+        jdbcTemplate.update("update tickets set created_at = now() where purchaser_id = ?", buyerId);
+        expected.sort(java.util.Comparator.comparing(UUID::toString));
+
+        var sort = Sort.by(Sort.Direction.DESC, "createdAt");
+        var ids = java.util.stream.IntStream.range(0, expected.size())
+                .mapToObj(page -> ticketService.listTicketsForUser(buyerId, PageRequest.of(page, 1, sort))
+                        .getContent().get(0).getId())
+                .toList();
+        assertThat(ids).containsExactlyElementsOf(expected);
     }
 
     @Test

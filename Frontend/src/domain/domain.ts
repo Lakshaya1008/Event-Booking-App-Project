@@ -170,12 +170,17 @@ export interface TicketSummary {
   id: string;
   status: TicketStatus;
   ticketType: TicketSummaryTicketType;
+  eventName: string;
+  eventStart?: string;
+  createdAt: string;
+  pricePaid?: number;
 }
 
 export interface TicketDetails {
   id: string;
   status: TicketStatus;
   price: number;
+  pricePaid?: number;
   description: string;
   eventName: string;
   eventVenue: string;
@@ -224,7 +229,7 @@ export interface PurchaseTicketRequest {
 }
 
 // Purchase ticket response - array of tickets
-export type PurchaseTicketResponse = TicketSummary;
+export type PurchaseTicketResponse = TicketDetails;
 
 // Sales dashboard data
 export interface SalesDashboard {

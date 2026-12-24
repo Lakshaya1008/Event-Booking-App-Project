@@ -7,7 +7,9 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +25,9 @@ public class TicketServiceImpl implements TicketService {
   @Override
   @Transactional(readOnly = true)
   public Page<Ticket> listTicketsForUser(UUID userId, Pageable pageable) {
-    return ticketRepository.findByPurchaserId(userId, pageable);
+    // id breaks ties, so tickets bought at the same moment never repeat or vanish across pages
+    return ticketRepository.findByPurchaserId(userId, PageRequest.of(
+        pageable.getPageNumber(), pageable.getPageSize(), pageable.getSort().and(Sort.by("id"))));
   }
 
   @Override
