@@ -102,6 +102,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Test
+        run: npm test
+
   compose-config:
     name: Docker Compose config and images
     runs-on: ubuntu-latest

@@ -17,8 +17,9 @@ const DashboardValidateQrPage: React.FC = () => {
   const [isManual, setIsManual] = useState(false);
   const [data, setData] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
+  // "UNCHECKED": the check itself failed, so nothing is known about the ticket
   const [validationStatus, setValidationStatus] = useState<
-    TicketValidationStatus | undefined
+    TicketValidationStatus | "UNCHECKED" | undefined
   >();
   const [isValidating, setIsValidating] = useState(false);
   const [lastValidatedId, setLastValidatedId] = useState<string | undefined>();
@@ -79,7 +80,15 @@ const DashboardValidateQrPage: React.FC = () => {
       }
     } catch (err) {
       handleError(err);
-      setValidationStatus(TicketValidationStatus.INVALID);
+      const { status, code } = err as { status?: number; code?: string };
+      // 409 is also how the server reports two requests colliding, which says nothing about the ticket
+      const refused =
+        [400, 404, 409].includes(status ?? 0) && !["CONCURRENT_MODIFICATION", "DATA_CONFLICT"].includes(code ?? "");
+      setValidationStatus(refused ? TicketValidationStatus.INVALID : "UNCHECKED");
+      // let staff press Validate again; the camera would rescan by itself in a loop
+      if (method === TicketValidationMethod.MANUAL) {
+        setLastValidatedId(undefined);
+      }
     } finally {
       setIsValidating(false);
     }
@@ -108,9 +117,9 @@ const DashboardValidateQrPage: React.FC = () => {
   const getValidationStatusDisplay = () => {
     if (isValidating) {
       return (
-        <div className="absolute inset-0 flex items-center justify-center bg-blue-500/80 rounded-lg">
-          <div className="text-white text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-2"></div>
+        <div className="absolute inset-0 flex items-center justify-center bg-primary/90 rounded-lg">
+          <div className="text-primary-foreground text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-foreground mx-auto mb-2"></div>
             <p className="font-semibold">Validating...</p>
           </div>
         </div>
@@ -119,8 +128,8 @@ const DashboardValidateQrPage: React.FC = () => {
 
     if (validationStatus === TicketValidationStatus.VALID) {
       return (
-        <div className="absolute inset-0 flex items-center justify-center bg-green-500/90 rounded-lg">
-          <div className="text-white text-center">
+        <div className="absolute inset-0 flex items-center justify-center bg-success rounded-lg">
+          <div className="text-primary-foreground text-center">
             <Check className="w-20 h-20 mx-auto mb-2" />
             <p className="font-bold text-xl">VALID TICKET</p>
           </div>
@@ -130,8 +139,8 @@ const DashboardValidateQrPage: React.FC = () => {
 
     if (validationStatus === TicketValidationStatus.INVALID) {
       return (
-        <div className="absolute inset-0 flex items-center justify-center bg-red-500/90 rounded-lg">
-          <div className="text-white text-center">
+        <div className="absolute inset-0 flex items-center justify-center bg-destructive rounded-lg">
+          <div className="text-primary-foreground text-center">
             <X className="w-20 h-20 mx-auto mb-2" />
             <p className="font-bold text-xl">INVALID TICKET</p>
           </div>
@@ -141,10 +150,21 @@ const DashboardValidateQrPage: React.FC = () => {
 
     if (validationStatus === TicketValidationStatus.EXPIRED) {
       return (
-        <div className="absolute inset-0 flex items-center justify-center bg-orange-500/90 rounded-lg">
-          <div className="text-white text-center">
+        <div className="absolute inset-0 flex items-center justify-center bg-warning rounded-lg">
+          <div className="text-primary-foreground text-center">
             <AlertCircle className="w-20 h-20 mx-auto mb-2" />
             <p className="font-bold text-xl">EXPIRED TICKET</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (validationStatus === "UNCHECKED") {
+      return (
+        <div className="absolute inset-0 flex items-center justify-center bg-unknown rounded-lg">
+          <div className="text-primary-foreground text-center">
+            <AlertCircle className="w-20 h-20 mx-auto mb-2" />
+            <p className="font-bold text-xl">COULDN'T CHECK</p>
           </div>
         </div>
       );
@@ -155,18 +175,18 @@ const DashboardValidateQrPage: React.FC = () => {
 
   if (isLoading || !user?.access_token) {
     return (
-      <div className="min-h-screen bg-black text-white flex justify-center items-center">
+      <div className="min-h-screen bg-background text-foreground flex justify-center items-center">
         <p>Loading...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-black text-white flex justify-center items-center">
-      <div className="border border-gray-400 max-w-sm w-full p-4">
+    <div className="min-h-screen bg-background text-foreground flex justify-center items-center">
+      <div className="border border-border max-w-sm w-full p-4">
         {error && (
           <div className="mb-4">
-            <Alert variant="destructive" className="bg-gray-900 border-red-700">
+            <Alert variant="destructive" className="bg-card border-destructive">
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Error</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
@@ -175,7 +195,7 @@ const DashboardValidateQrPage: React.FC = () => {
         )}
 
         {/* Scanner Viewport */}
-        <div className="rounded-lg overflow-hidden mx-auto mb-8 relative">
+        <div className="rounded-lg overflow-hidden mx-auto mb-8 relative has-[>.absolute]:min-h-60">
           {!isManual && (
             <Scanner
               key={`scanner-${data}-${validationStatus}-${lastValidatedId}`}
@@ -196,10 +216,17 @@ const DashboardValidateQrPage: React.FC = () => {
                 Enter Ticket ID:
               </label>
               <Input
-                className="w-full text-white text-lg mb-4"
+                className="w-full text-lg mb-4"
                 placeholder="Enter ticket UUID for manual validation"
                 value={data || ""}
-                onChange={(e) => setData(e.target.value)}
+                readOnly={isValidating} // disabled would drop the cursor out of the box
+                onChange={(e) => {
+                  setData(e.target.value);
+                  // the last result belongs to the last code
+                  setValidationStatus(undefined);
+                  setError(undefined);
+                  setLastValidatedId(undefined);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     handleManualValidation();
@@ -208,14 +235,14 @@ const DashboardValidateQrPage: React.FC = () => {
               />
             </div>
             <Button
-              className="bg-purple-500 w-full h-[60px] hover:bg-purple-800 mb-4"
+              className="w-full h-[60px] mb-4"
               onClick={handleManualValidation}
               disabled={isValidating || !data?.trim()}
             >
               {isValidating ? "Validating..." : "Validate Ticket"}
             </Button>
             <Button
-              className="bg-gray-600 hover:bg-gray-800 w-full h-[40px] text-sm"
+              variant="outline" className="w-full text-sm"
               onClick={() => setIsManual(false)}
             >
               Switch to QR Scanner
@@ -223,13 +250,13 @@ const DashboardValidateQrPage: React.FC = () => {
           </div>
         ) : (
           <div>
-            <div className="border-white border-2 h-12 rounded-md font-mono flex justify-center items-center mb-4">
+            <div className="border-input border-2 h-12 rounded-md font-mono flex justify-center items-center mb-4">
               <span className="text-center px-2 truncate">
                 {data || "Scan QR Code or Enter Manual Mode"}
               </span>
             </div>
             <Button
-              className="bg-gray-900 hover:bg-gray-600 border-gray-500 border-2 w-full h-[60px] text-lg mb-4"
+              variant="outline" className="border-2 w-full h-[60px] text-lg mb-4"
               onClick={() => setIsManual(true)}
             >
               Switch to Manual Entry
@@ -238,14 +265,14 @@ const DashboardValidateQrPage: React.FC = () => {
         )}
 
         <Button
-          className="bg-gray-500 hover:bg-gray-800 w-full h-[60px] text-lg"
+          variant="secondary" className="w-full h-[60px] text-lg"
           onClick={handleReset}
         >
           Reset
         </Button>
 
         {/* Instructions */}
-        <div className="mt-6 text-xs text-gray-400 space-y-1">
+        <div className="mt-6 text-xs text-muted-foreground space-y-1">
           <p><strong>QR Scanner:</strong> Scans QR codes from tickets</p>
           <p><strong>Manual Entry:</strong> Enter ticket UUID directly</p>
           <p>Each method uses different ID formats internally</p>

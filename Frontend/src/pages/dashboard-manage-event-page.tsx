@@ -82,7 +82,7 @@ const DateTimeSelect: React.FC<DateTimeSelectProperties> = ({
           {/* Date */}
           <Popover>
             <PopoverTrigger asChild>
-              <Button className="bg-gray-900 border-gray-700 border">
+              <Button variant="outline">
                 <CalendarIcon />
                 {date ? format(date, "PPP") : <span>Pick a Date</span>}
               </Button>
@@ -106,7 +106,7 @@ const DateTimeSelect: React.FC<DateTimeSelectProperties> = ({
           <div className="flex gap-2 items-center">
             <Input
               type="time"
-              className="w-[90px] bg-gray-900 text-white border-gray-700 border [&::-webkit-calendar-picker-indicator]:invert"
+              className="w-[90px] bg-card text-foreground border-border border"
               value={time}
               onChange={(e) => setTime(e.target.value)}
             />
@@ -463,7 +463,7 @@ const DashboardManageEventPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <NavBar />
       <div className="container mx-auto px-4 py-8 max-w-xl">
         <div className="mb-6">
@@ -473,15 +473,15 @@ const DashboardManageEventPage: React.FC = () => {
           {isEditMode ? (
             <>
               {eventData.id && (
-                <p className="text-sm text-gray-400">ID: {eventData.id}</p>
+                <p className="text-sm text-muted-foreground">ID: {eventData.id}</p>
               )}
               {eventData.createdAt && (
-                <p className="text-sm text-gray-400">
+                <p className="text-sm text-muted-foreground">
                   Created At: {format(toIndiaClock(eventData.createdAt), "PPP")}
                 </p>
               )}
               {eventData.updatedAt && (
-                <p className="text-sm text-gray-400">
+                <p className="text-sm text-muted-foreground">
                   Updated At: {format(toIndiaClock(eventData.updatedAt), "PPP")}
                 </p>
               )}
@@ -500,14 +500,14 @@ const DashboardManageEventPage: React.FC = () => {
               </label>
               <Input
                 id="event-name"
-                className="bg-gray-900 border-gray-700 text-white"
+                className="bg-card border-border text-foreground"
                 placeholder="Event Name"
                 value={eventData.name}
                 onChange={(e) => updateField("name", e.target.value)}
                 required
               />
             </div>
-            <p className="text-gray-400 text-xs">
+            <p className="text-muted-foreground text-xs">
               This is the public name of your event.
             </p>
           </div>
@@ -523,7 +523,7 @@ const DashboardManageEventPage: React.FC = () => {
               enabled={eventDateEnabled}
               setEnabled={setEventDateEnabled}
             />
-            <p className="text-gray-400 text-xs">
+            <p className="text-muted-foreground text-xs">
               The date and time that the event starts.
             </p>
           </div>
@@ -539,7 +539,7 @@ const DashboardManageEventPage: React.FC = () => {
               enabled={eventDateEnabled}
               setEnabled={setEventDateEnabled}
             />
-            <p className="text-gray-400 text-xs">
+            <p className="text-muted-foreground text-xs">
               The date and time that the event ends.
             </p>
           </div>
@@ -550,11 +550,11 @@ const DashboardManageEventPage: React.FC = () => {
             </label>
             <Textarea
               id="venue-details"
-              className="bg-gray-900 border-gray-700 min-h-[100px]"
+              className="bg-card border-border min-h-[100px]"
               value={eventData.venueDetails}
               onChange={(e) => updateField("venueDetails", e.target.value)}
             />
-            <p className="text-gray-400 text-xs">
+            <p className="text-muted-foreground text-xs">
               Details about the venue, please include as much detail as
               possible.
             </p>
@@ -571,7 +571,7 @@ const DashboardManageEventPage: React.FC = () => {
               enabled={eventSalesDateEnabled}
               setEnabled={setEventSalesDateEnabled}
             />
-            <p className="text-gray-400 text-xs">
+            <p className="text-muted-foreground text-xs">
               The date and time that ticket are available to purchase for the
               event.
             </p>
@@ -588,7 +588,7 @@ const DashboardManageEventPage: React.FC = () => {
               enabled={eventSalesDateEnabled}
               setEnabled={setEventSalesDateEnabled}
             />
-            <p className="text-gray-400 text-xs">
+            <p className="text-muted-foreground text-xs">
               The date and time that ticket are available to purchase for the
               event.
             </p>
@@ -596,7 +596,7 @@ const DashboardManageEventPage: React.FC = () => {
 
           {/* Ticket Types */}
           <div>
-            <Card className="bg-gray-900 border-gray-700 text-white">
+            <Card className="bg-card border-border text-foreground">
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <CardHeader>
                   <div className="flex justify-between">
@@ -607,7 +607,7 @@ const DashboardManageEventPage: React.FC = () => {
                     <Button
                       type="button"
                       onClick={() => handleAddTicketType()}
-                      className="bg-gray-800 border-gray-700 text-white"
+                      variant="outline"
                     >
                       <Plus /> Add Ticket Type
                     </Button>
@@ -617,7 +617,7 @@ const DashboardManageEventPage: React.FC = () => {
                 <CardContent className="space-y-2">
                   {eventData.ticketTypes.map((ticketType) => {
                     return (
-                      <div className="bg-gray-700 w-full p-4 rounded-lg border-gray-600">
+                      <div className="bg-background w-full p-4 rounded-lg border border-border">
                         <div className="flex justify-between items-center">
                           {/* Left */}
                           <div>
@@ -627,13 +627,13 @@ const DashboardManageEventPage: React.FC = () => {
                               </p>
                               <Badge
                                 variant="outline"
-                                className="border-gray-600 text-white font-normal text-xs"
+                                className="font-normal text-xs"
                               >
                                 ₹{ticketType.price}
                               </Badge>
                             </div>
                             {ticketType.totalAvailable && (
-                              <p className="text-gray-400">
+                              <p className="text-muted-foreground">
                                 {ticketType.totalAvailable} tickets available
                               </p>
                             )}
@@ -650,7 +650,7 @@ const DashboardManageEventPage: React.FC = () => {
                             <Button
                               type="button"
                               variant="ghost"
-                              className="text-red-400"
+                              className="text-destructive"
                               onClick={() =>
                                 handleDeleteTicketType(ticketType.id)
                               }
@@ -663,10 +663,10 @@ const DashboardManageEventPage: React.FC = () => {
                     );
                   })}
                 </CardContent>
-                <DialogContent className="bg-gray-900 border-gray-700 text-white">
+                <DialogContent className="bg-card border-border text-foreground">
                   <DialogHeader>
                     <DialogTitle>Add Ticket Type</DialogTitle>
-                    <DialogDescription className="text-gray-400">
+                    <DialogDescription className="text-muted-foreground">
                       Please enter details of the ticket type
                     </DialogDescription>
                   </DialogHeader>
@@ -676,7 +676,7 @@ const DashboardManageEventPage: React.FC = () => {
                     <Label htmlFor="ticket-type-name">Name</Label>
                     <Input
                       id="ticket-type-name"
-                      className="bg-gray-800 border-gray-700"
+                      className="bg-background border-border"
                       value={currentTicketType?.name}
                       onChange={(e) =>
                         setCurrentTicketType(
@@ -707,7 +707,7 @@ const DashboardManageEventPage: React.FC = () => {
                               : undefined,
                           )
                         }
-                        className="bg-gray-800 border-gray-700"
+                        className="bg-background border-border"
                       />
                     </div>
 
@@ -732,7 +732,7 @@ const DashboardManageEventPage: React.FC = () => {
                               : undefined,
                           )
                         }
-                        className="bg-gray-800 border-gray-700"
+                        className="bg-background border-border"
                       />
                     </div>
                   </div>
@@ -742,7 +742,7 @@ const DashboardManageEventPage: React.FC = () => {
                     <Label htmlFor="ticket-type-description">Description</Label>
                     <Textarea
                       id="ticket-type-description"
-                      className="bg-gray-800 border-gray-700"
+                      className="bg-background border-border"
                       value={currentTicketType?.description}
                       onChange={(e) =>
                         setCurrentTicketType(
@@ -758,7 +758,7 @@ const DashboardManageEventPage: React.FC = () => {
                   </div>
                   <DialogFooter>
                     <Button
-                      className="bg-white text-black hover:bg-gray-300"
+                      
                       onClick={handleSaveTicketType}
                     >
                       Save
@@ -776,23 +776,23 @@ const DashboardManageEventPage: React.FC = () => {
               value={eventData.status}
               onValueChange={(value) => updateField("status", value)}
             >
-              <SelectTrigger className="w-[180px] bg-gray-900 border-gray-700 text-white">
+              <SelectTrigger className="w-[180px] bg-card border-border text-foreground">
                 <SelectValue placeholder="Select Event Status" />
               </SelectTrigger>
-              <SelectContent className="bg-gray-900 border-gray-700 text-white">
+              <SelectContent className="bg-card border-border text-foreground">
                 <SelectItem value={EventStatusEnum.DRAFT}>Draft</SelectItem>
                 <SelectItem value={EventStatusEnum.PUBLISHED}>
                   Published
                 </SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-gray-400 text-xs">
+            <p className="text-muted-foreground text-xs">
               Please select the status of the new event.
             </p>
           </div>
 
           {error && (
-            <Alert variant="destructive" className="bg-gray-900 border-red-700">
+            <Alert variant="destructive" className="bg-card border-destructive">
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Error</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
@@ -806,7 +806,7 @@ const DashboardManageEventPage: React.FC = () => {
           </div>
         </form>
         {/* For Development Only */}
-        {/* <p className="mt-8 font-mono text-white">{JSON.stringify(eventData)}</p> */}
+        {/* <p className="mt-8 font-mono text-foreground">{JSON.stringify(eventData)}</p> */}
       </div>
     </div>
   );

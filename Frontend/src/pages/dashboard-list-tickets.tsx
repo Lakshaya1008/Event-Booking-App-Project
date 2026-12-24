@@ -50,9 +50,9 @@ const DashboardListTickets: React.FC = () => {
 
   if (error) {
     return (
-      <div className="bg-black min-h-screen text-white">
+      <div className="bg-background min-h-screen text-foreground">
         <NavBar />
-        <Alert variant="destructive" className="bg-gray-900 border-red-700">
+        <Alert variant="destructive" className="bg-card border-destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
@@ -63,14 +63,14 @@ const DashboardListTickets: React.FC = () => {
 
   if (isFetching) {
     return (
-      <div className="bg-black min-h-screen text-white flex items-center justify-center">
+      <div className="bg-background min-h-screen text-foreground flex items-center justify-center">
         <p>Loading...</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-black min-h-screen text-white">
+    <div className="bg-background min-h-screen text-foreground">
       <NavBar />
 
       {/* Title */}
@@ -82,11 +82,11 @@ const DashboardListTickets: React.FC = () => {
       <div className="max-w-lg mx-auto">
         {tickets?.content.map((ticketItem) => (
           <Link key={ticketItem.id} to={`/dashboard/tickets/${ticketItem.id}`}>
-            <Card className="bg-gray-900 text-white">
+            <Card className="bg-card text-foreground">
               <CardHeader>
                 <div className="flex justify-between">
                   <div className="flex items-center gap-2">
-                    <Ticket className="h-5 w-5 text-gray-400" />
+                    <Ticket className="h-5 w-5 text-muted-foreground" />
                     <h3 className="font-bold text-xl">
                       {ticketItem.eventName}
                     </h3>
@@ -97,13 +97,13 @@ const DashboardListTickets: React.FC = () => {
               <CardContent className="space-y-4">
                 <div className="text-sm">
                   <p className="font-medium">{ticketItem.ticketType.name}</p>
-                  <p className="text-gray-400">
+                  <p className="text-muted-foreground">
                     Event:{" "}
                     {ticketItem.eventStart
                       ? format(toIndiaClock(ticketItem.eventStart), "PP, p")
                       : "Date TBD"}
                   </p>
-                  <p className="text-gray-400">
+                  <p className="text-muted-foreground">
                     Bought: {format(toIndiaClock(ticketItem.createdAt), "PP, p")}
                   </p>
                 </div>
@@ -115,10 +115,10 @@ const DashboardListTickets: React.FC = () => {
 
                 {/* Ticket ID */}
                 <div className="flex items-center gap-2">
-                  <Tag className="h-5 w-5 text-gray-400" />
+                  <Tag className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <h4 className="font-medium">Ticket ID</h4>
-                    <p className="text-gray-400 font-mono text-sm">
+                    <p className="text-muted-foreground font-mono text-sm">
                       {ticketItem.id}
                     </p>
                   </div>
@@ -128,7 +128,7 @@ const DashboardListTickets: React.FC = () => {
           </Link>
         ))}
         {tickets && tickets.content.length === 0 && (
-          <div className="text-center text-gray-400 py-10">No tickets yet.</div>
+          <div className="text-center text-muted-foreground py-10">No tickets yet.</div>
         )}
       </div>
       <div className="flex justify-center py-8">

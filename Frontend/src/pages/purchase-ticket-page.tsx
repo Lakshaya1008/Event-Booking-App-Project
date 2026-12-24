@@ -75,24 +75,24 @@ const PurchaseTicketPage: React.FC = () => {
 
   if (isPurchaseSuccess) {
     return (
-      <div className="bg-black min-h-screen text-white flex items-center">
+      <div className="bg-background min-h-screen text-foreground flex items-center">
         <div className="max-w-md mx-auto p-8 text-center">
-          <div className="bg-white p-8 rounded-lg border border-gray-200 shadow-sm text-black">
+          <div className="bg-card p-8 rounded-lg border border-border shadow-sm text-foreground">
             <div className="space-y-4">
-              <CheckCircle className="h-16 w-16 text-green-500 mx-auto" />
-              <h2 className="text-2xl font-bold text-green-600">Thank you!</h2>
-              <p className="text-gray-600">
+              <CheckCircle className="h-16 w-16 text-success mx-auto" />
+              <h2 className="text-2xl font-bold text-success">Thank you!</h2>
+              <p className="text-muted-foreground">
                 Your ticket purchase was successful.
               </p>
-              <div className="bg-green-50 p-4 rounded-lg">
-                <p className="text-green-800 font-semibold">
+              <div className="bg-accent p-4 rounded-lg">
+                <p className="text-success font-semibold">
                   {purchasedTickets} ticket{purchasedTickets > 1 ? 's' : ''} purchased
                 </p>
-                <p className="text-green-600 text-sm mt-1">
+                <p className="text-success text-sm mt-1">
                   Check your dashboard to view your tickets and QR codes
                 </p>
               </div>
-              <p className="text-gray-600 text-sm">
+              <p className="text-muted-foreground text-sm">
                 Redirecting to home page in a few seconds...
               </p>
             </div>
@@ -103,16 +103,16 @@ const PurchaseTicketPage: React.FC = () => {
   }
 
   return (
-    <div className="bg-black min-h-screen text-white">
+    <div className="bg-background min-h-screen text-foreground">
       <div className="max-w-md mx-auto py-20">
-        <div className="bg-white border-gray-300 shadow-sm border rounded-lg space-y-6 p-6">
-          <h2 className="text-2xl font-bold text-gray-800 text-center">
+        <div className="bg-card border-border shadow-sm border rounded-lg space-y-6 p-6">
+          <h2 className="text-2xl font-bold text-center">
             Purchase Tickets
           </h2>
 
           {error && (
-            <div className="border border-red-200 rounded-lg p-4 bg-red-50">
-              <div className="text-red-500 text-sm">
+            <div className="border border-destructive rounded-lg p-4 bg-card">
+              <div className="text-destructive text-sm">
                 <strong>Error:</strong> {error}
               </div>
             </div>
@@ -120,70 +120,70 @@ const PurchaseTicketPage: React.FC = () => {
 
           {/* Quantity Selection */}
           <div className="space-y-2">
-            <Label className="text-gray-600">Number of Tickets</Label>
+            <Label className="text-muted-foreground">Number of Tickets</Label>
             <div className="flex items-center justify-center space-x-4">
               <Button
                 type="button"
                 onClick={() => handleQuantityChange(-1)}
                 disabled={quantity <= 1}
-                className="bg-gray-200 hover:bg-gray-300 text-gray-700 w-10 h-10 p-0"
+                variant="outline" className="w-11 p-0"
               >
                 <Minus className="h-4 w-4" />
               </Button>
-              <div className="text-2xl font-bold text-gray-800 w-12 text-center">
+              <div className="text-2xl font-bold w-12 text-center">
                 {quantity}
               </div>
               <Button
                 type="button"
                 onClick={() => handleQuantityChange(1)}
                 disabled={quantity >= 10}
-                className="bg-gray-200 hover:bg-gray-300 text-gray-700 w-10 h-10 p-0"
+                variant="outline" className="w-11 p-0"
               >
                 <Plus className="h-4 w-4" />
               </Button>
             </div>
-            <p className="text-xs text-gray-500 text-center">
+            <p className="text-xs text-muted-foreground text-center">
               Maximum 10 tickets per purchase
             </p>
             {quantityHint && (
-              <p className="text-xs text-red-500 text-center">{quantityHint}</p>
+              <p className="text-xs text-destructive text-center">{quantityHint}</p>
             )}
           </div>
 
           {/* Mock Payment Form */}
           <div className="space-y-4 border-t pt-4">
-            <h3 className="text-lg font-semibold text-gray-700">Payment Information</h3>
+            <h3 className="text-lg font-semibold">Payment Information</h3>
             
             {/* Credit Card Number */}
             <div className="space-y-2">
-              <Label className="text-gray-600">Credit Card Number</Label>
+              <Label className="text-muted-foreground">Credit Card Number</Label>
               <div className="relative">
                 <Input
                   type="text"
                   placeholder="1234 5678 9012 3456"
                   maxLength={19}
-                  className="bg-gray-200 text-black pl-10"
+                  className="pl-10"
                 />
-                <CreditCard className="absolute h-4 w-4 text-gray-400 top-2.5 left-3" />
+                <CreditCard className="absolute h-4 w-4 text-muted-foreground top-3.5 left-3" />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label className="text-gray-600">Cardholder Name</Label>
+              <Label className="text-muted-foreground">Cardholder Name</Label>
               <div className="relative">
                 <Input
                   type="text"
                   placeholder="John Smith"
-                  className="bg-gray-200 text-black pl-10"
+                  className="pl-10"
                 />
-                <CreditCard className="absolute h-4 w-4 text-gray-400 top-2.5 left-3" />
+                <CreditCard className="absolute h-4 w-4 text-muted-foreground top-3.5 left-3" />
               </div>
             </div>
           </div>
 
           <div className="flex justify-center pt-4">
             <Button
-              className="bg-purple-500 hover:bg-purple-800 cursor-pointer w-full py-3 text-lg"
+              className="cursor-pointer w-full py-3 text-lg"
               onClick={handlePurchase}
               disabled={isProcessing}
             >
@@ -194,7 +194,7 @@ const PurchaseTicketPage: React.FC = () => {
             </Button>
           </div>
 
-          <div className="text-gray-500 text-xs flex items-center justify-center border-t pt-4">
+          <div className="text-muted-foreground text-xs flex items-center justify-center border-t pt-4">
             This is a mock page, no payment details should be entered.
           </div>
         </div>

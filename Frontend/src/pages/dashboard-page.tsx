@@ -1,27 +1,16 @@
 import { useRoles } from "@/hooks/use-roles";
-import { useNavigate } from "react-router";
+import { Navigate } from "react-router";
 
 const DashboardPage: React.FC = () => {
   const { isLoading, isOrganizer, isStaff } = useRoles();
-  const navigate = useNavigate();
 
   if (isLoading) {
-    <p>Loading...</p>;
+    return <p>Loading...</p>;
   }
 
-  if (isOrganizer) {
-    navigate("/dashboard/events");
-    return;
-  }
-
-  if (isStaff) {
-    navigate("/dashboard/validate-qr");
-    return;
-  }
-
-  navigate("/dashboard/tickets");
-
-  return <p>Loading...</p>;
+  // <Navigate> redirects even on the first draw; calling navigate() there is ignored
+  const home = isOrganizer ? "/dashboard/events" : isStaff ? "/dashboard/validate-qr" : "/dashboard/tickets";
+  return <Navigate to={home} replace />;
 };
 
 export default DashboardPage;

@@ -379,12 +379,16 @@ export const validateTicket = async (
   const responseBody = await response.json();
 
   if (!response.ok) {
+    let message = "An unknown error occurred";
+    let code: string | undefined;
     if (isErrorResponse(responseBody)) {
-      throw new Error(extractErrorMessage(responseBody));
+      message = extractErrorMessage(responseBody);
+      code = responseBody.code;
     } else {
       console.error(JSON.stringify(responseBody));
-      throw new Error("An unknown error occurred");
     }
+    // the scanner needs these to tell a refused ticket from a failed check
+    throw Object.assign(new Error(message), { status: response.status, code });
   }
 
   return responseBody as TicketValidationResponse;
