@@ -197,11 +197,24 @@ class Phase1RegressionTest {
     }
 
     @Test
+    @DisplayName("Only security rows keep the client's address and browser")
+    void onlySecurityRowsKeepAddress() {
+        User actor = userRepository.findById(buyerId).orElseThrow();
+        AuditLog saved = auditLogRepository.saveAndFlush(AuditLog.builder()
+                .action(AuditAction.TICKET_PURCHASED).actor(actor).ipAddress("127.0.0.1").userAgent("test").build());
+
+        AuditLog stored = auditLogRepository.findById(saved.getId()).orElseThrow();
+        assertThat(stored.getIpAddress()).isNull();
+        assertThat(stored.getUserAgent()).isNull();
+        assertThat(stored.getCreatedAt()).isNotNull();
+    }
+
+    @Test
     @DisplayName("An audit row with an oversized address or user agent is saved, cut to the column size")
     void oversizedAuditValuesAreCut() {
         User actor = userRepository.findById(buyerId).orElseThrow();
         AuditLog saved = auditLogRepository.saveAndFlush(AuditLog.builder()
-                .action(AuditAction.TICKET_PURCHASED)
+                .action(AuditAction.ROLE_ASSIGNED)
                 .actor(actor)
                 .ipAddress("1".repeat(300))
                 .userAgent("u".repeat(600))

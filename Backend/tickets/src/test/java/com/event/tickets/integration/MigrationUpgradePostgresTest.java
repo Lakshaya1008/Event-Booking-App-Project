@@ -322,8 +322,9 @@ class MigrationUpgradePostgresTest {
                 .load().migrate();
 
         try (Connection c = connect(url); Statement s = c.createStatement()) {
-            assertThat(list(s, "select confdeltype::text from pg_constraint where conname = 'audit_logs_event_id_fkey'"))
-                    .as("V12 applied: the audit reference is ON DELETE SET NULL").containsExactly("n");
+            // V16 later removes the constraint V12 made, so the history is what shows V12 ran.
+            assertThat(list(s, "select version from flyway_schema_history where version in ('12', '16') and success order by installed_rank"))
+                    .as("V12 applied out of order, and V16 after it").containsExactlyInAnyOrder("12", "16");
         }
     }
 }

@@ -29,8 +29,5 @@ public class AuditLogDto {
     private String resourceType;
     private UUID resourceId;
     private String details;
-    private String ipAddress;
-
-    private String userAgent;
     private Instant createdAt;
 }

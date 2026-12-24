@@ -27,6 +27,29 @@ services:
       timeout: 3s
       retries: 20
 
+  # Gives the application its own database user, which cannot change the schema or the audit log. The postgres
+  # user still runs the migrations, which grant the rights (db/migration/R__grants.sql). Runs on every start.
+  db-setup:
+    image: postgres:16
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        psql -v ON_ERROR_STOP=1 -v pw="$$APP_PASSWORD" <<'SQL'
+        SELECT 'CREATE ROLE ticket_app' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ticket_app') \gexec
+        ALTER ROLE ticket_app LOGIN PASSWORD :'pw';
+        SQL
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      PGDATABASE: Event_Booking_App_db
+      APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
+
   # Throwaway PostgreSQL for the backend's integration tests only; the app never uses it.
   #   docker compose up -d test-db   then   export TEST_PG_URL=jdbc:postgresql://127.0.0.1:5544/postgres
   # No password: it listens on this computer only (127.0.0.1) and keeps its data in memory.
@@ -120,8 +143,8 @@ services:
     build: ./Backend/tickets
     restart: unless-stopped
     depends_on:
-      db:
-        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
       keycloak:
         condition: service_healthy
       keycloak-setup:
@@ -134,6 +157,11 @@ services:
       DATABASE_URL: jdbc:postgresql://db:5432/Event_Booking_App_db
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/Event_Booking_App_db
+      # The app connects as the limited user; only the migrations use the owner.
+      SPRING_DATASOURCE_USERNAME: ticket_app
+      SPRING_DATASOURCE_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
+      SPRING_FLYWAY_USER: postgres
+      SPRING_FLYWAY_PASSWORD: ${DB_PASSWORD}
       KEYCLOAK_SERVER_URL: http://keycloak:8080
       KEYCLOAK_ADMIN_USERNAME: admin
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}

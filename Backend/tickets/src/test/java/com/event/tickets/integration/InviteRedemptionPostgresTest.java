@@ -226,7 +226,7 @@ class InviteRedemptionPostgresTest extends PostgresIntegrationTest {
     private List<String> auditDetails() {
         assertThat(auditLogService.awaitPendingWrites(Duration.ofSeconds(10))).isTrue();
         return auditLogRepository.findAll().stream()
-                .filter(a -> a.getActor().getId().equals(user.getId()))
+                .filter(a -> a.getActor() != null && a.getActor().getId().equals(user.getId()))
                 .map(AuditLog::getDetails)
                 .toList();
     }

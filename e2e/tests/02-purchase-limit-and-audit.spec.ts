@@ -31,7 +31,7 @@ test("25 buyers at once for 5 remaining tickets: exactly 5 are sold, the rest ar
 
   // Audit entries are really persisted: one TICKET_PURCHASED row per successful purchase.
   const audited = await eventually(
-    `select count(*) from audit_logs where action = 'TICKET_PURCHASED' and actor_id = '${DEMO.users.attendee.id}' and details like 'ticketType=${typeName},%'`,
+    `select count(*) from audit_log where action = 'TICKET_PURCHASED' and actor_id = '${DEMO.users.attendee.id}' and details like 'ticketType=${typeName},%'`,
     "5",
   );
   expect(audited).toBe("5");

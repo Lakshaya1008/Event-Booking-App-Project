@@ -101,8 +101,6 @@ public class AuditController {
                 .resourceType(auditLog.getResourceType())
                 .resourceId(auditLog.getResourceId())
                 .details(auditLog.getDetails())
-                .ipAddress(auditLog.getIpAddress())
-                .userAgent(auditLog.getUserAgent())
                 .createdAt(auditLog.getCreatedAt())
                 .build();
     }

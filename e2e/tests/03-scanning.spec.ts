@@ -31,7 +31,7 @@ test("a ticket scanned twice counts as ONE valid scan: second scan is refused, o
 
   // the scan was audited
   const audited = await eventually(
-    `select count(*) from audit_logs where action = 'TICKET_VALIDATED' and actor_id = '${DEMO.users.staff.id}' and resource_id = '${ticket}'`,
+    `select count(*) from audit_log where action = 'TICKET_VALIDATED' and actor_id = '${DEMO.users.staff.id}' and resource_id = '${ticket}'`,
     "1",
   );
   expect(audited).toBe("1");
