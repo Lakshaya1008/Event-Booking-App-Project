@@ -164,6 +164,21 @@ class Phase1RegressionTest {
                 .map(ticketMapper::toListTicketResponseDto);
         assertThat(page.getContent()).hasSize(1);
         assertThat(page.getContent().get(0).getTicketType().getName()).isEqualTo("General");
+        assertThat(page.getContent().get(0).getEventName()).startsWith("Concert");
+        assertThat(page.getContent().get(0).getEventStart()).isNotNull();
+        assertThat(page.getContent().get(0).getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("My Tickets keeps showing the amount paid after the ticket type's price changes")
+    void ticketListShowsAmountPaid() {
+        TicketType type = ticketTypeRepository.findById(ticketTypeId).orElseThrow();
+        type.setPrice(new BigDecimal("80.00"));
+        ticketTypeRepository.save(type);
+
+        var dto = ticketService.listTicketsForUser(buyerId, PageRequest.of(0, 10))
+                .map(ticketMapper::toListTicketResponseDto).getContent().get(0);
+        assertThat(dto.getPricePaid()).isEqualByComparingTo("50.00");
     }
 
     @Test

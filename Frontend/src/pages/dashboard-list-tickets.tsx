@@ -4,6 +4,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { SpringBootPagination, TicketSummary } from "@/domain/domain";
 import { listTickets } from "@/lib/api";
+import { toIndiaClock } from "@/lib/time";
+import { format } from "date-fns";
 import { AlertCircle, IndianRupee, Tag, Ticket } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
@@ -18,7 +20,7 @@ const DashboardListTickets: React.FC = () => {
   const [error, setError] = useState<string | undefined>();
   const [page, setPage] = useState(0);
   const [size] = useState(8);
-  const [sort] = useState<string | undefined>("id,desc");
+  const [sort] = useState<string | undefined>("createdAt,desc");
   const [isFetching, setIsFetching] = useState(false);
 
   useEffect(() => {
@@ -79,24 +81,37 @@ const DashboardListTickets: React.FC = () => {
 
       <div className="max-w-lg mx-auto">
         {tickets?.content.map((ticketItem) => (
-          <Link to={`/dashboard/tickets/${ticketItem.id}`}>
-            <Card key={ticketItem.id} className="bg-gray-900 text-white">
+          <Link key={ticketItem.id} to={`/dashboard/tickets/${ticketItem.id}`}>
+            <Card className="bg-gray-900 text-white">
               <CardHeader>
                 <div className="flex justify-between">
                   <div className="flex items-center gap-2">
                     <Ticket className="h-5 w-5 text-gray-400" />
                     <h3 className="font-bold text-xl">
-                      {ticketItem.ticketType.name}
+                      {ticketItem.eventName}
                     </h3>
                   </div>
                   <span>{ticketItem.status}</span>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
+                <div className="text-sm">
+                  <p className="font-medium">{ticketItem.ticketType.name}</p>
+                  <p className="text-gray-400">
+                    Event:{" "}
+                    {ticketItem.eventStart
+                      ? format(toIndiaClock(ticketItem.eventStart), "PP, p")
+                      : "Date TBD"}
+                  </p>
+                  <p className="text-gray-400">
+                    Bought: {format(toIndiaClock(ticketItem.createdAt), "PP, p")}
+                  </p>
+                </div>
+
                 {/* Price */}
                 <div className="flex items-center gap-2">
                   <IndianRupee className="h-5 w-5 text-gray-400" />
-                  <p className="font-medium">₹{ticketItem.ticketType.price}</p>
+                  <p className="font-medium">₹{ticketItem.pricePaid ?? ticketItem.ticketType.price}</p>
                 </div>
 
                 {/* Ticket ID */}

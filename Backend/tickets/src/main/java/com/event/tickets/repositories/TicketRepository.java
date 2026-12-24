@@ -59,7 +59,7 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
 
     // Load the ticket type with each ticket: responses are mapped after the
     // transaction ends (open-in-view=false), so lazy links would fail there.
-    @EntityGraph(attributePaths = {"ticketType"})
+    @EntityGraph(attributePaths = {"ticketType", "ticketType.event"})
     Page<Ticket> findByPurchaserId(UUID purchaserId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"ticketType", "ticketType.event", "purchaser"})
