@@ -51,7 +51,10 @@ const UNAVAILABLE =
 // a save whose reply was lost may have happened: trying again blind could buy or create it twice
 const UNCONFIRMED =
   "We couldn't confirm that this went through. Check My Tickets or your list before trying again.";
-const saves = new WeakSet<Response>();
+// door staff cannot look anything up; scanning again is their check
+const UNCONFIRMED_SCAN =
+  'We couldn\'t confirm this check-in. Scan again: "already used" may mean the first scan went through.';
+const saves = new WeakMap<Response, string>();
 
 async function request(
   path: string,
@@ -59,7 +62,13 @@ async function request(
     token,
     method = "GET",
     body,
-  }: { token?: string; method?: string; body?: unknown } = {},
+    lostReply = UNCONFIRMED,
+  }: {
+    token?: string;
+    method?: string;
+    body?: unknown;
+    lostReply?: string;
+  } = {},
 ): Promise<Response> {
   let response: Response;
   try {
@@ -75,11 +84,11 @@ async function request(
     throw new ApiError(
       method === "GET"
         ? "Couldn't reach the server. Check your connection and try again."
-        : UNCONFIRMED,
+        : lostReply,
       0,
     );
   }
-  if (method !== "GET") saves.add(response);
+  if (method !== "GET") saves.set(response, lostReply);
   // a Wi-Fi sign-in page or a proxy can answer 200 for the server; a save must not look done
   if (
     response.ok &&
@@ -97,7 +106,7 @@ async function request(
   // below 500 the server turned it down, so nothing was saved
   const unknown =
     saves.has(response) && (response.ok || response.status >= 500);
-  throw new ApiError(unknown ? UNCONFIRMED : UNAVAILABLE, response.status);
+  throw new ApiError(unknown ? lostReply : UNAVAILABLE, response.status);
 }
 
 // a reply can claim success and still be cut off, or be a proxy's own page
@@ -107,10 +116,7 @@ async function read<T>(
 ): Promise<T> {
   const response = await reply;
   return body(response).catch(() => {
-    throw new ApiError(
-      saves.has(response) ? UNCONFIRMED : UNAVAILABLE,
-      response.status,
-    );
+    throw new ApiError(saves.get(response) ?? UNAVAILABLE, response.status);
   });
 }
 
@@ -264,6 +270,7 @@ export const validateTicket = async (
     request("/api/v1/ticket-validations", {
       token: accessToken,
       method: "POST",
+      lostReply: UNCONFIRMED_SCAN,
       body: request_,
     }),
   );

@@ -272,3 +272,14 @@ test("the session notice goes once sign-in renews by itself", async ({ page }) =
   await expect.poll(() => currentToken(page), { timeout: 15000 }).not.toBe(before);
   await expect(notice).toHaveCount(0);
 });
+
+test("a scan whose reply is lost tells door staff what to do, not to look in My Tickets", async ({ page }) => {
+  await login(page, "staff");
+  await page.route("**/api/v1/ticket-validations", (route) => route.abort());
+  await page.goto("/dashboard/validate-qr");
+  await page.getByRole("button", { name: /manual/i }).click();
+  await page.getByRole("textbox").fill("11111111-1111-4111-8111-111111111111");
+  await page.getByRole("button", { name: "Validate Ticket" }).click();
+  await expect(page.getByText("We couldn't confirm this check-in.")).toBeVisible();
+  await expect(page.getByText("My Tickets")).toHaveCount(0);
+});
