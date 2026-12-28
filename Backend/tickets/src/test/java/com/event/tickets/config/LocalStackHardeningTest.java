@@ -45,4 +45,19 @@ class LocalStackHardeningTest {
                 .startsWith("CMD", "curl", "-fsS")
                 .endsWith("http://127.0.0.1:8081/actuator/health");
     }
+
+    @Test
+    @DisplayName("stored files are in a volume that the non-root backend user owns")
+    void fileStorageVolume() throws Exception {
+        String dockerfile = Files.readString(Path.of("Dockerfile"));
+        Map<String, Map<String, Map<String, Object>>> compose =
+                new Yaml().load(Files.readString(Path.of("../../docker-compose.yml")));
+
+        assertThat(dockerfile).contains("ENV STORAGE_DIR=/data/files");
+        assertThat(dockerfile.indexOf("install -d -o spring -g spring -m 700 /data/files"))
+                .isBetween(0, dockerfile.indexOf("USER spring:spring"));
+        assertThat((List<?>) compose.get("services").get("backend").get("volumes")).map(Object::toString)
+                .containsExactly("file-storage:/data/files");
+        assertThat(compose.get("volumes")).containsKey("file-storage");
+    }
 }
