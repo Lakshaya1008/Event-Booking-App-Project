@@ -39,7 +39,7 @@ public final class LocalFileStorageService implements FileStorageService {
             Path temp = Files.createTempFile(root, "save-", ".tmp");
             try {
                 Files.copy(content, temp, StandardCopyOption.REPLACE_EXISTING);
-                Files.createDirectories(target.getParent());
+                Files.createDirectories(root.resolve(folder));
                 // Moved only when complete, so a failed save never leaves half a file under a key.
                 Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
             } finally {
