@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { post, purchase } from "../support/api";
 import { eventually, scalar } from "../support/db";
-import { DEMO } from "../support/env";
+import { API, DEMO } from "../support/env";
 import { demoToken } from "../support/keycloak";
 
 test.describe.configure({ mode: "serial" });
@@ -55,7 +55,7 @@ test("staff cannot buy tickets (role check) and the attendee's own list shows wh
   expect(bought.status()).toBe(201);
   const ids = (await bought.json()).map((t: any) => t.id);
   expect(ids).toHaveLength(2);
-  const list = await request.get("http://localhost:8081/api/v1/tickets?size=50&sort=createdAt,desc", {
+  const list = await request.get(`${API}/api/v1/tickets?size=50&sort=createdAt,desc`, {
     headers: { Authorization: `Bearer ${attendee}` },
   });
   expect(list.status()).toBe(200);
