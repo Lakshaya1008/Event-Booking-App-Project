@@ -247,3 +247,28 @@ for (const [name, reply] of [
     await expect(page.getByText(unconfirmed)).toBeVisible();
   });
 }
+
+test("sign in again gives up on a sign-in server that never answers", async ({ page }) => {
+  await login(page, "attendee");
+  await page.route("**/.well-known/openid-configuration", () => {});
+  await page.route("**/api/v1/tickets?**", (route) => route.fulfill(ended));
+  await page.goto("/dashboard/tickets");
+  await page.getByRole("button", { name: "Sign in again" }).click();
+  await expect(page.getByText("Couldn't reach sign-in.")).toBeVisible({ timeout: 9000 });
+});
+
+test("the session notice goes once sign-in renews by itself", async ({ page }) => {
+  await page.clock.install();
+  await login(page, "attendee");
+  await page.goto("/dashboard/tickets");
+  await expect(page.getByText(/Page \d+ of \d+/)).toBeVisible();
+  const before = await currentToken(page);
+  await refuse(page, before);
+  const notice = page.getByRole("button", { name: "Sign in again" });
+  await expect(notice).toBeVisible();
+  const { exp, iat } = JSON.parse(Buffer.from(before.split(".")[1], "base64url").toString());
+  // sign-in renews itself a minute before the token runs out
+  await page.clock.fastForward((exp - iat - 50) * 1000);
+  await expect.poll(() => currentToken(page), { timeout: 15000 }).not.toBe(before);
+  await expect(notice).toHaveCount(0);
+});

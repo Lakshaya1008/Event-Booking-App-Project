@@ -38,6 +38,7 @@ const AppStatus = ({ children }: { children: ReactNode }) => {
     try {
       const discovery = await fetch(
         `${import.meta.env.VITE_KEYCLOAK_AUTHORITY}/.well-known/openid-configuration`,
+        { signal: AbortSignal.timeout(5000) },
       );
       if (!discovery.ok) throw new Error();
     } catch {
