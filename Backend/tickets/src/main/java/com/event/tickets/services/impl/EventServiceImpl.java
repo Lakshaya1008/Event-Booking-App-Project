@@ -195,6 +195,13 @@ public class EventServiceImpl implements EventService {
         validateDateOrdering(event.getStart(), event.getEnd(),
                 event.getSalesStart(), event.getSalesEnd(), false);
 
+        // with neither date there is no closing time, so a published event would sell nothing
+        if (EventStatusEnum.PUBLISHED.equals(event.getStatus())
+                && event.getStart() == null && event.getSalesEnd() == null) {
+            throw new InvalidBusinessStateException(
+                    "Add an event start or a sales end before publishing.");
+        }
+
         if (event.getSalesEnd() != null
                 && event.getSalesEnd().isBefore(Instant.now())
                 && ticketRepository.countActiveTicketsByEventId(id, TicketStatusEnum.CANCELLED) > 0) {

@@ -152,6 +152,8 @@ export interface PublishedEventDetails {
   start?: Date;
   end?: Date;
   venue: string;
+  salesStart?: Date;
+  salesOpen: boolean;
   ticketTypes: PublishedEventTicketTypeDetails[];
 }
 
