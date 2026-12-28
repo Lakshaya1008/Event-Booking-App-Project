@@ -18,18 +18,32 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UrlPathHelper;
 
+/**
+ * Runs after Spring Security (so the caller is known) and before UserAccessFilter, so a limited
+ * request costs no user query and no Keycloak call.
+ */
 @Component
+@Order(0)
+@RequiredArgsConstructor
 @Slf4j
 public class RateLimitingFilter implements Filter {
 
     /** Upper bound per cache, so a flood of distinct clients cannot grow memory without limit. */
     static final long MAX_TRACKED_CLIENTS = 100_000;
+
+    private static final Pattern SALES_EXPORT = Pattern.compile("/api/v1/events/[^/]+/sales-report\\.xlsx");
+
+    private final SharedRateLimits sharedLimits;
 
     private final Cache<String, Bucket> ipBuckets = Caffeine.newBuilder()
             .expireAfterAccess(1, TimeUnit.HOURS)
@@ -70,14 +84,56 @@ public class RateLimitingFilter implements Filter {
         }
 
         ConsumptionProbe attempt = bucket.tryConsumeAndReturnRemaining(1);
-        if (attempt.isConsumed()) {
+        long waitSeconds = attempt.isConsumed()
+                ? sharedLimitWait(httpRequest, clientIp)
+                : TimeUnit.NANOSECONDS.toSeconds(attempt.getNanosToWaitForRefill()) + 1;
+        if (waitSeconds == 0) {
             chain.doFilter(request, response);
         } else {
             log.warn("Rate limit exceeded: path={}, ip={}", path, clientIp);
-            long waitSeconds = TimeUnit.NANOSECONDS.toSeconds(attempt.getNanosToWaitForRefill()) + 1;
-            httpResponse.setHeader("Retry-After", Long.toString(waitSeconds));
-            ErrorWriter.write(httpResponse, ErrorCode.RATE_LIMITED);
+            ErrorWriter.writeRateLimited(httpResponse, waitSeconds);
         }
+    }
+
+    /** The stricter limits for signed-in actions (design Part 14 section 3). 0 means allowed. */
+    private long sharedLimitWait(HttpServletRequest request, String clientIp) {
+        String userId = extractUserIdFromSecurityContext();
+        if (userId == null) {
+            return 0; // Spring Security refuses these calls to anonymous callers
+        }
+        // the decoded path, as the controllers see it: an encoded letter must not slip past
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
+        String method = request.getMethod();
+        boolean read = "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
+
+        long wait = 0;
+        if (!read && isAdmin()) {
+            wait = sharedLimits.tryConsume("admin:" + userId, 60, Duration.ofMinutes(1));
+        }
+        if (wait != 0) {
+            return wait;
+        }
+        if ("POST".equals(method) && "/api/v1/invites/redeem".equals(path)) {
+            wait = sharedLimits.tryConsume("invite-redeem:user:" + userId, 10, Duration.ofHours(1));
+            return wait != 0 ? wait
+                    : sharedLimits.tryConsume("invite-redeem:ip:" + clientIp, 10, Duration.ofHours(1));
+        }
+        if ("POST".equals(method) && "/api/v1/invites".equals(path)) {
+            return sharedLimits.tryConsume("invite-create:" + userId, 50, Duration.ofDays(1));
+        }
+        if ("POST".equals(method) && "/api/v1/ticket-validations".equals(path)) {
+            // shortcut: per staff user, key on the device once scans send a device id
+            return sharedLimits.tryConsume("scan:" + userId, 120, Duration.ofMinutes(1));
+        }
+        if (read && SALES_EXPORT.matcher(path).matches()) {
+            return sharedLimits.tryConsume("export:" + userId, 5, Duration.ofHours(1));
+        }
+        return 0;
+    }
+
+    private boolean isAdmin() {
+        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
     /** 10 req/min for auth endpoints */

@@ -1,5 +1,6 @@
 package com.event.tickets.scheduler;
 
+import com.event.tickets.config.SharedRateLimits;
 import com.event.tickets.services.ApprovalService;
 import com.event.tickets.services.EventService;
 import com.event.tickets.services.InviteCodeService;
@@ -18,6 +19,7 @@ public class ScheduledJobs {
     private final ApprovalService approvalService;
     private final EventService eventService;
     private final JobRunCleanup jobRunCleanup;
+    private final SharedRateLimits sharedRateLimits;
 
     @Scheduled(
             fixedRateString = "${app.scheduler.invite-expiry-rate-ms:900000}",
@@ -39,5 +41,10 @@ public class ScheduledJobs {
     @Scheduled(initialDelay = 5, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
     void deleteOldJobRuns() {
         jobRunner.run("job-run-cleanup", jobRunCleanup::deleteOldRuns);
+    }
+
+    @Scheduled(initialDelay = 5, fixedDelay = 60, timeUnit = TimeUnit.MINUTES)
+    void deleteExpiredRateLimits() {
+        jobRunner.run("rate-limit-cleanup", sharedRateLimits::removeExpired);
     }
 }
