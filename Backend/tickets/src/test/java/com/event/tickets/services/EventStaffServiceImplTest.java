@@ -50,6 +50,7 @@ class EventStaffServiceImplTest {
     @Mock private KeycloakAdminService keycloakAdminService;
     @Mock private SystemUserProvider systemUserProvider;
     @Mock private AuditLogService auditLogService;
+    @Mock private com.event.tickets.services.EmailService emailService;
 
     @InjectMocks
     private EventStaffServiceImpl service;

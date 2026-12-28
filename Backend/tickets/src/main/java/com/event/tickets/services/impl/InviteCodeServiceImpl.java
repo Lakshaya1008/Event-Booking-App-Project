@@ -22,6 +22,7 @@ import com.event.tickets.repositories.EventRepository;
 import com.event.tickets.repositories.InviteCodeRepository;
 import com.event.tickets.repositories.UserRepository;
 import com.event.tickets.services.AuditLogService;
+import com.event.tickets.services.EmailService;
 import com.event.tickets.services.InviteCodeService;
 import com.event.tickets.services.KeycloakAdminService;
 import com.event.tickets.services.SystemUserProvider;
@@ -58,6 +59,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
     private final EventRepository eventRepository;
     private final KeycloakAdminService keycloakAdminService;
     private final AuditLogService auditLogService;
+    private final EmailService emailService;
     private final SystemUserProvider systemUserProvider;
     private final PlatformTransactionManager transactionManager;
 
@@ -213,6 +215,7 @@ public class InviteCodeServiceImpl implements InviteCodeService {
                 Event staffEvent = inviteCode.getEvent();
                 if (!staffEvent.hasStaff(user.getId())) {
                     staffEvent.addStaff(user); // updates the owning side (User.staffingEvents) too
+                    emailService.queueStaffAssigned(user, staffEvent);
                 } else {
                     log.warn("User '{}' is already staff of event '{}' — skipping duplicate add",
                             user.getName(), staffEvent.getName());

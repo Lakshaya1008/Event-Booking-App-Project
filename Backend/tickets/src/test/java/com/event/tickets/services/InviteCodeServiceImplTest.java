@@ -59,6 +59,7 @@ class InviteCodeServiceImplTest {
     @Mock private EventRepository eventRepository;
     @Mock private KeycloakAdminService keycloakAdminService;
     @Mock private AuditLogService auditLogService;
+    @Mock private com.event.tickets.services.EmailService emailService;
     @Mock private SystemUserProvider systemUserProvider;
     @Mock private org.springframework.transaction.PlatformTransactionManager transactionManager;
 

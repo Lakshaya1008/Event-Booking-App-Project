@@ -309,8 +309,7 @@ class Phase1RegressionTest {
         eventService.updateEventForOrganizer(organizerId, eventId,
                 updateRequest(EventStatusEnum.CANCELLED, null, 100));
 
-        verify(emailService, timeout(5000))
-                .sendEventCancellationEmail(eq(buyerEmail), eq("buyer"), any());
+        verify(emailService).queueEventCancelled(any(), any(), eq(buyerEmail), eq("buyer"));
         assertThat(ticketRepository.findById(ticketId).orElseThrow().getStatus())
                 .isEqualTo(TicketStatusEnum.CANCELLED);
     }

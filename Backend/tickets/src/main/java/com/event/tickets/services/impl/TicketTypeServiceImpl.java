@@ -43,8 +43,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static com.event.tickets.util.RequestUtil.extractClientIp;
 import static com.event.tickets.util.RequestUtil.extractUserAgent;
@@ -221,27 +219,8 @@ public class TicketTypeServiceImpl implements TicketTypeService {
 
         emitTicketPurchasedAudit(user, event, ticketType, quantity);
 
-        final String capturedUserEmail      = user.getEmail();
-        final String capturedUserName       = user.getName();
-        final String capturedEventName      = event.getName();
-        final String capturedTicketTypeName = ticketType.getName();
-        final int    capturedQuantity       = quantity;
-        final UUID   capturedFirstTicketId  = createdTickets.get(0).getId();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    emailService.sendTicketConfirmationEmail(
-                            capturedUserEmail, capturedUserName,
-                            capturedEventName, capturedTicketTypeName,
-                            capturedQuantity, capturedFirstTicketId);
-                } catch (Exception e) {
-                    log.error("Ticket confirmation email failed after commit (purchase committed). " +
-                                    "userId={}, firstTicketId={}: {}",
-                            user.getId(), capturedFirstTicketId, e.getMessage());
-                }
-            }
-        });
+        emailService.queueTicketConfirmation(user, ticketType, quantity,
+                finalPrice.multiply(BigDecimal.valueOf(quantity)), createdTickets.get(0).getId());
 
         return createdTickets;
     }

@@ -1,153 +1,102 @@
 package com.event.tickets.services.impl;
 
+import com.event.tickets.domain.entities.Event;
+import com.event.tickets.domain.entities.TicketType;
+import com.event.tickets.domain.entities.User;
 import com.event.tickets.services.EmailService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
-
+import com.event.tickets.services.EmailType;
+import com.event.tickets.util.IndiaTime;
+import com.event.tickets.util.RequestIds;
+import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.MDC;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
-/**
- * Email Service using Brevo Transactional REST API.
- *
- * Uses pure HTTPS — no SMTP ports. Works on Render free tier.
- * Free tier: 300 emails/day.
- * RestTemplate is already in spring-boot-starter-web — no extra dependency needed.
- *
- * Setup:
- * 1. Sign up free at brevo.com
- * 2. Settings → API Keys → Generate key
- * 3. Set BREVO_API_KEY environment variable on your server
- */
 @Service
-@Slf4j
-@lombok.RequiredArgsConstructor
+@RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
 public class EmailServiceImpl implements EmailService {
 
-    private static final String BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
-    private final RestTemplate restTemplate;
-
-    @Value("${app.brevo.api-key}")
-    private String apiKey;
-
-    @Value("${app.mail.from-email}")
-    private String fromEmail;
-
-    @Value("${app.mail.from-name}")
-    private String fromName;
-
-    @Value("${app.mail.enabled:true}")
-    private boolean emailEnabled;
+    private final JdbcTemplate db;
+    private final EntityManager entityManager;
 
     @Override
-    public void sendRegistrationEmail(String toEmail, String userName, boolean requiresApproval) {
-        if (!requiresApproval) {
-            send(toEmail, userName,
-                    "Welcome to Event Booking Platform",
-                    "Hello " + userName + ",\n\n"
-                            + "Your account is ready. You can log in now and start browsing events.\n\n"
-                            + "Regards,\nEvent Booking Platform");
-            return;
+    public void queueRegistration(User user, boolean requiresApproval) {
+        queue(EmailType.REGISTRATION, user.getId(), user.getEmail(), user.getName(), user.getId().toString(),
+                Map.of("pendingApproval", String.valueOf(requiresApproval)));
+    }
+
+    @Override
+    public void queueApproval(User user) {
+        queue(EmailType.ACCOUNT_APPROVED, user.getId(), user.getEmail(), user.getName(), user.getId().toString(),
+                Map.of());
+    }
+
+    @Override
+    public void queueRejection(User user, String reason) {
+        queue(EmailType.ACCOUNT_REJECTED, user.getId(), user.getEmail(), user.getName(), user.getId().toString(),
+                reason == null ? Map.of() : Map.of("reason", reason));
+    }
+
+    @Override
+    public void queueTicketConfirmation(User buyer, TicketType ticketType, int quantity, BigDecimal paid,
+                                        UUID firstTicketId) {
+        Map<String, String> data = eventData(ticketType.getEvent());
+        data.put("ticketType", ticketType.getName());
+        data.put("quantity", String.valueOf(quantity));
+        data.put("paid", paid.toPlainString());
+        data.put("reference", firstTicketId.toString());
+        queue(EmailType.TICKET_CONFIRMATION, buyer.getId(), buyer.getEmail(), buyer.getName(),
+                firstTicketId.toString(), data);
+    }
+
+    @Override
+    public void queueEventCancelled(Event event, UUID userId, String email, String name) {
+        queue(EmailType.EVENT_CANCELLED, userId, email, name, event.getId() + ":" + userId, eventData(event));
+    }
+
+    @Override
+    public void queueStaffAssigned(User user, Event event) {
+        // a new key each time: someone removed and assigned again is told again
+        queue(EmailType.STAFF_ASSIGNED, user.getId(), user.getEmail(), user.getName(),
+                event.getId() + ":" + user.getId() + ":" + UUID.randomUUID(), eventData(event));
+    }
+
+    private Map<String, String> eventData(Event event) {
+        Map<String, String> data = new HashMap<>();
+        data.put("event", event.getName());
+        if (event.getStart() != null) {
+            data.put("date", IndiaTime.day(event.getStart()));
+            data.put("time", IndiaTime.clock(event.getStart()));
         }
-        send(toEmail, userName,
-                "Registration received — pending approval",
-                "Hello " + userName + ",\n\n"
-                        + "Thank you for registering on the Event Booking Platform.\n\n"
-                        + "Your account is currently pending admin approval.\n"
-                        + "You will receive another email once your account has been reviewed.\n\n"
-                        + "This usually takes less than 24 hours.\n\n"
-                        + "Regards,\nEvent Booking Platform");
-    }
-
-    @Override
-    public void sendApprovalEmail(String toEmail, String userName) {
-        send(toEmail, userName,
-                "Your account has been approved",
-                "Hello " + userName + ",\n\n"
-                        + "Great news! Your account on the Event Booking Platform has been approved.\n\n"
-                        + "You can now log in and start browsing events.\n\n"
-                        + "Regards,\nEvent Booking Platform");
-    }
-
-    @Override
-    public void sendRejectionEmail(String toEmail, String userName, String rejectionReason) {
-        send(toEmail, userName,
-                "Your account registration was not approved",
-                "Hello " + userName + ",\n\n"
-                        + "We regret to inform you that your account registration has not been approved.\n\n"
-                        + "Reason: " + (rejectionReason != null ? rejectionReason : "No reason provided")
-                        + "\n\nIf you believe this is a mistake, please contact support.\n\n"
-                        + "Regards,\nEvent Booking Platform");
-    }
-
-    @Override
-    public void sendTicketConfirmationEmail(String toEmail, String userName,
-                                            String eventName, String ticketType,
-                                            int quantity, UUID ticketId) {
-        send(toEmail, userName,
-                "Ticket confirmed — " + eventName,
-                "Hello " + userName + ",\n\n"
-                        + "Your ticket purchase is confirmed!\n\n"
-                        + "Event:       " + eventName + "\n"
-                        + "Ticket Type: " + ticketType + "\n"
-                        + "Quantity:    " + quantity + "\n"
-                        + "Ticket ID:   " + ticketId + "\n\n"
-                        + "You can view and download your QR code by logging into your account.\n\n"
-                        + "See you at the event!\n\n"
-                        + "Regards,\nEvent Booking Platform");
-    }
-
-    @Override
-    public void sendEventCancellationEmail(String toEmail, String userName, String eventName) {
-        send(toEmail, userName,
-                "Event cancelled — " + eventName,
-                "Hello " + userName + ",\n\n"
-                        + "We regret to inform you that the following event has been cancelled:\n\n"
-                        + "Event: " + eventName + "\n\n"
-                        + "Your ticket has been automatically cancelled.\n"
-                        + "If a refund is applicable, it will be processed according to the refund policy.\n\n"
-                        + "We apologise for the inconvenience.\n\n"
-                        + "Regards,\nEvent Booking Platform");
-    }
-
-    // ── core send ─────────────────────────────────────────────────────────────
-
-    private void send(String toEmail, String toName, String subject, String textContent) {
-        if (!emailEnabled) {
-            log.debug("Email disabled — skipping: subject={}", subject);
-            return;
+        if (event.getVenue() != null) {
+            data.put("venue", event.getVenue());
         }
-        try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("api-key", apiKey);
+        return data;
+    }
 
-            Map<String, Object> body = Map.of(
-                    "sender",      Map.of("name", fromName, "email", fromEmail),
-                    "to",          new Object[]{ Map.of("email", toEmail, "name", toName) },
-                    "subject",     subject,
-                    "textContent", textContent
-            );
-
-            HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                    BREVO_API_URL, request, String.class);
-
-            if (response.getStatusCode().is2xxSuccessful()) {
-                log.info("Email sent via Brevo: subject={}", subject);
-            } else {
-                log.error("Brevo returned non-2xx: status={}, subject={}", response.getStatusCode(), subject);
-            }
-        } catch (Exception e) {
-            // Never propagate — email failure must not roll back a business operation
-            log.error("Failed to send email via Brevo: subject={}, error={}", subject, e.getClass().getSimpleName());
-        }
+    private void queue(EmailType type, UUID userId, String email, String name, String target,
+                       Map<String, String> details) {
+        Map<String, String> data = new HashMap<>(details);
+        data.put("name", name == null || name.isBlank() ? "there" : name.trim().split("\\s+")[0]);
+        // the row refers to the user, who may still be waiting to be written
+        entityManager.flush();
+        db.update("""
+                insert into email_outbox (id, type, recipient_email, recipient_user_id, delivery_key, payload,
+                                          priority, request_id)
+                values (?, ?, ?, ?, ?, cast(? as jsonb), ?, ?)
+                on conflict (delivery_key) do nothing""",
+                UUID.randomUUID(), type.name(), email, userId, type.name() + ":" + target,
+                JSON.writeValueAsString(data), type.priority(), MDC.get(RequestIds.LOG_KEY));
     }
 }

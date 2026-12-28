@@ -253,7 +253,7 @@ class EventServiceImplTest {
 
             verify(ticketRepository, atLeastOnce()).bulkUpdateStatusByEventId(
                     eq(eventId), eq(TicketStatusEnum.PURCHASED), eq(TicketStatusEnum.CANCELLED));
-            // Email sending is async — verify the repository query was called instead
+            // the buyers to email are read for the outbox
             verify(ticketRepository).findDistinctPurchasersByEventId(
                     eventId, TicketStatusEnum.CANCELLED);
         }

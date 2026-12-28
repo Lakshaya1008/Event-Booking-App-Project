@@ -34,11 +34,12 @@ jobs:
         working-directory: .
         run: |
           printf 'DB_PASSWORD=ci\nDB_APP_PASSWORD=ci-app\nKEYCLOAK_ADMIN_PASSWORD=ci\nDEMO_PASSWORD=ci\nBACKEND_CLIENT_SECRET=ci\n' > .env
-          docker compose up -d --wait test-db
+          docker compose up -d --wait test-db mailpit
 
       - name: Build and run the full suite
         env:
           TEST_PG_URL: jdbc:postgresql://127.0.0.1:5544/postgres
+          TEST_MAILPIT_URL: http://127.0.0.1:8025
         run: mvn -B verify
 
       # Lists likely bugs in the log. Does not fail the build yet: the existing findings are not fixed.

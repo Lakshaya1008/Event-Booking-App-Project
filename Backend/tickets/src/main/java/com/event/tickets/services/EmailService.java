@@ -1,27 +1,27 @@
 package com.event.tickets.services;
 
+import com.event.tickets.domain.entities.Event;
+import com.event.tickets.domain.entities.TicketType;
+import com.event.tickets.domain.entities.User;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * Email Service — sends plain-text notification emails for key business events.
- *
- * All methods are fire-and-forget. Email failures are logged but never propagate
- * exceptions to the caller. A failed email must never roll back a business operation.
+ * Puts emails in the outbox. Each method must be called inside the transaction of the change the email
+ * is about, so both are saved or neither is. EmailSender delivers them afterwards.
  */
 public interface EmailService {
 
-    void sendRegistrationEmail(String toEmail, String userName, boolean requiresApproval);
+    void queueRegistration(User user, boolean requiresApproval);
 
-    /** Sent to user when admin approves their account. */
-    void sendApprovalEmail(String toEmail, String userName);
+    void queueApproval(User user);
 
-    /** Sent to user when admin rejects their account. */
-    void sendRejectionEmail(String toEmail, String userName, String rejectionReason);
+    void queueRejection(User user, String reason);
 
-    void sendTicketConfirmationEmail(String toEmail, String userName,
-                                     String eventName, String ticketType,
-                                     int quantity, UUID ticketId);
+    void queueTicketConfirmation(User buyer, TicketType ticketType, int quantity, BigDecimal paid,
+                                 UUID firstTicketId);
 
-    /** Sent to each unique ticket holder when an event is cancelled. */
-    void sendEventCancellationEmail(String toEmail, String userName, String eventName);
+    void queueEventCancelled(Event event, UUID userId, String email, String name);
+
+    void queueStaffAssigned(User user, Event event);
 }

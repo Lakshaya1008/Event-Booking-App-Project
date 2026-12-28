@@ -38,8 +38,13 @@ public class JobRunner {
 
     /** Runs the job unless another server is running it. The job returns how many items it handled. */
     public void run(String name, IntSupplier job) {
+        run(name, LONGEST_RUN, job);
+    }
+
+    /** As above, for a job that must not stay blocked that long after a crash. */
+    public void run(String name, Duration longestRun, IntSupplier job) {
         locks.executeWithLock((Runnable) () -> runAndRecord(name, job),
-                new LockConfiguration(ClockProvider.now(), name, LONGEST_RUN, Duration.ZERO));
+                new LockConfiguration(ClockProvider.now(), name, longestRun, Duration.ZERO));
     }
 
     private void runAndRecord(String name, IntSupplier job) {

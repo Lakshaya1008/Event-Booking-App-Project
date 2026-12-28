@@ -89,7 +89,7 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
     );
 
     @Query("""
-        SELECT DISTINCT t.purchaser.email, t.purchaser.name FROM Ticket t
+        SELECT DISTINCT t.purchaser.id, t.purchaser.email, t.purchaser.name FROM Ticket t
         WHERE t.ticketType.event.id = :eventId
         AND t.status <> :excludedStatus
         """)

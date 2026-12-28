@@ -69,6 +69,12 @@ services:
       timeout: 3s
       retries: 20
 
+  # catches every email the app sends locally; read them at http://127.0.0.1:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+
   keycloak:
     # Pinned: the Admin REST API changes between major versions. To upgrade, test on a branch first.
     image: quay.io/keycloak/keycloak:26.8.3
@@ -178,8 +184,9 @@ services:
       # sees real clients through the web app but a caller of port 8081 cannot choose its own address.
       SERVER_FORWARD_HEADERS_STRATEGY: native
       SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: 172\.30\.0\.10
-      MAIL_ENABLED: "false"
-      BREVO_API_KEY: not-used-when-mail-is-disabled
+      MAIL_MODE: mailpit
+      MAILPIT_URL: http://mailpit:8025
+      BREVO_API_KEY: not-used-with-mailpit
       TZ: UTC
       JAVA_TOOL_OPTIONS: -Duser.timezone=UTC
     volumes:
