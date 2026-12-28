@@ -41,9 +41,16 @@ jobs:
           TEST_PG_URL: jdbc:postgresql://127.0.0.1:5544/postgres
         run: mvn -B verify
 
-      # Lists likely bugs in the log. Does not fail the build yet: the existing findings are not fixed.
-      - name: SpotBugs (report only)
-        run: mvn -B compile com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:check -Dspotbugs.failOnError=false
+      # A report means the analysis ran, so its findings are real. No report means the plugin could not
+      # be downloaded: retry once, then only warn.
+      - name: SpotBugs
+        run: |
+          rm -f target/spotbugsXml.xml
+          for try in 1 2; do
+            mvn -B compile com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:check -Dspotbugs.excludeFilterFile=spotbugs-exclude.xml && exit 0
+            if [ -f target/spotbugsXml.xml ]; then exit 1; fi
+          done
+          echo "::warning::SpotBugs did not run, so this change was not checked for likely bugs"
 
       - name: Summary (counts and coverage from this run)
         if: always()
