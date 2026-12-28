@@ -21,7 +21,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -140,18 +139,16 @@ public class ApprovalServiceImpl implements ApprovalService {
         return userRepository.findAll(pageable).map(this::toUserApprovalDtoWithRoles);
     }
 
-    /**
-     * Retries Keycloak sync for users where the initial call failed.
-     * DB state is authoritative; this job makes Keycloak match the DB.
-     */
-    @Scheduled(fixedDelay = 300_000)
-    @Transactional
-    public void retryKeycloakSync() {
+    // noRollbackFor: the users that did succeed must stay saved when the method reports the others
+    @Override
+    @Transactional(noRollbackFor = IllegalStateException.class)
+    public int retryKeycloakSync() {
         List<User> pendingSync = userRepository.findByKeycloakSyncPending(true);
-        if (pendingSync.isEmpty()) return;
+        if (pendingSync.isEmpty()) return 0;
 
         log.info("Keycloak sync retry: {} user(s) pending", pendingSync.size());
 
+        int failed = 0;
         for (User user : pendingSync) {
             try {
                 if (user.getApprovalStatus() == ApprovalStatus.APPROVED) {
@@ -164,9 +161,15 @@ public class ApprovalServiceImpl implements ApprovalService {
                 user.setKeycloakSyncPending(false);
                 userRepository.save(user);
             } catch (Exception e) {
+                failed++;
                 log.error("Retry failed for user {}: {}", user.getId(), e.getMessage());
             }
         }
+        if (failed > 0) {
+            throw new IllegalStateException(
+                    "Keycloak retry failed for " + failed + " of " + pendingSync.size() + " users");
+        }
+        return pendingSync.size();
     }
 
     // ── PRIVATE HELPERS ───────────────────────────────────────────────────────
