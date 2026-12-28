@@ -15,4 +15,10 @@ public final class JwtUtil {
     return UUID.fromString(subject);
   }
 
+  public static int proof(String value) {
+    if (value == null) {
+      return value.length();
+    }
+    return 0;
+  }
 }
