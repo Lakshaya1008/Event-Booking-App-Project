@@ -508,6 +508,10 @@ public class EventServiceImpl implements EventService {
             throw new InvalidBusinessStateException("Event end date must be after start date.");
         if (salesStart != null && salesEnd != null && !salesEnd.isAfter(salesStart))
             throw new InvalidBusinessStateException("Sales end date must be after sales start date.");
+        // with no sales end, sales close at the event start, so they have to open before it
+        if (salesStart != null && salesEnd == null && start != null && !salesStart.isBefore(start))
+            throw new InvalidBusinessStateException(
+                    "Sales would never open: set the sales start before the event start, or add a sales end.");
     }
 
     /**

@@ -480,5 +480,23 @@ class EventServiceImplTest {
                     .isInstanceOf(InvalidBusinessStateException.class)
                     .hasMessageContaining("after");
         }
+
+        @Test
+        @DisplayName("refuses dates that could never sell: sales start at the event start, no sales end")
+        void neverSellable_refused() {
+            doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
+            when(ticketRepository.countActiveTicketsByEventId(eventId, TicketStatusEnum.CANCELLED)).thenReturn(0);
+
+            UpdateEventRequest req = buildRequest();
+            req.setStart(Instant.now().plus(Duration.ofDays(5)));
+            req.setEnd(Instant.now().plus(Duration.ofDays(6)));
+            req.setSalesStart(req.getStart());
+            req.setSalesEnd(null);
+
+            assertThatThrownBy(() -> service.updateEventForOrganizer(organizerId, eventId, req))
+                    .isInstanceOf(InvalidBusinessStateException.class)
+                    .hasMessageContaining("Sales would never open");
+        }
     }
 }
