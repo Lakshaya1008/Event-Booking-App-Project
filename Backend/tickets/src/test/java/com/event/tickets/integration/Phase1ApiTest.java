@@ -287,7 +287,7 @@ class Phase1ApiTest {
     @Test
     @DisplayName("editing an event without maxCapacity keeps the capacity")
     void editKeepsCapacity() throws Exception {
-        String body = "{\"name\":\"Renamed\",\"venue\":\"Hall\",\"status\":\"PUBLISHED\",\"ticketTypes\":[{\"id\":\""
+        String body = "{\"name\":\"Renamed\",\"venue\":\"Hall\",\"status\":\"PUBLISHED\",\"start\":\"" + event.getStart() + "\",\"ticketTypes\":[{\"id\":\""
                 + ticketType.getId() + "\",\"name\":\"General\",\"price\":50.00,\"totalAvailable\":100}]}";
         mvc.perform(put("/api/v1/events/" + event.getId()).with(as(organizer, "ORGANIZER"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -300,7 +300,7 @@ class Phase1ApiTest {
     void editQuantityBelowSales() throws Exception {
         saveTicketFor(buyer);
         saveTicketFor(buyer);
-        String body = "{\"name\":\"Concert\",\"venue\":\"Hall\",\"status\":\"PUBLISHED\",\"ticketTypes\":[{\"id\":\""
+        String body = "{\"name\":\"Concert\",\"venue\":\"Hall\",\"status\":\"PUBLISHED\",\"start\":\"" + event.getStart() + "\",\"ticketTypes\":[{\"id\":\""
                 + ticketType.getId() + "\",\"name\":\"General\",\"price\":50.00,\"totalAvailable\":1}]}";
         int code = mvc.perform(put("/api/v1/events/" + event.getId()).with(as(organizer, "ORGANIZER"))
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse().getStatus();

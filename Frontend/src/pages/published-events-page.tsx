@@ -160,13 +160,22 @@ const PublishedEventsPage: React.FC = () => {
                   {selectedTicketType?.description}
                 </p>
               </div>
-              <Link
-                to={`/events/${publishedEvent?.id}/purchase/${selectedTicketType?.id}`}
-              >
-                <Button className="w-full cursor-pointer">
-                  Purchase Ticket
+              {publishedEvent && !publishedEvent.salesOpen ? (
+                <Button className="w-full" disabled>
+                  {publishedEvent.salesStart &&
+                  new Date(publishedEvent.salesStart) > new Date()
+                    ? "Sales have not opened yet"
+                    : "Sales have closed"}
                 </Button>
-              </Link>
+              ) : (
+                <Link
+                  to={`/events/${publishedEvent?.id}/purchase/${selectedTicketType?.id}`}
+                >
+                  <Button className="w-full cursor-pointer">
+                    Purchase Ticket
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
         </div>

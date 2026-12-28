@@ -195,6 +195,13 @@ public class EventServiceImpl implements EventService {
         validateDateOrdering(event.getStart(), event.getEnd(),
                 event.getSalesStart(), event.getSalesEnd(), false);
 
+        // with neither date there is no closing time, so a published event would sell nothing
+        if (EventStatusEnum.PUBLISHED.equals(event.getStatus())
+                && event.getStart() == null && event.getSalesEnd() == null) {
+            throw new InvalidBusinessStateException(
+                    "Add an event start or a sales end before publishing.");
+        }
+
         if (event.getSalesEnd() != null
                 && event.getSalesEnd().isBefore(Instant.now())
                 && ticketRepository.countActiveTicketsByEventId(id, TicketStatusEnum.CANCELLED) > 0) {
@@ -508,6 +515,10 @@ public class EventServiceImpl implements EventService {
             throw new InvalidBusinessStateException("Event end date must be after start date.");
         if (salesStart != null && salesEnd != null && !salesEnd.isAfter(salesStart))
             throw new InvalidBusinessStateException("Sales end date must be after sales start date.");
+        // with no sales end, sales close at the event start, so they have to open before it
+        if (salesStart != null && salesEnd == null && start != null && !salesStart.isBefore(start))
+            throw new InvalidBusinessStateException(
+                    "Sales would never open: set the sales start before the event start, or add a sales end.");
     }
 
     /**

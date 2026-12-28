@@ -174,6 +174,7 @@ class EventServiceImplTest {
             req.setName("Winter Gala Updated");
             req.setVenue("Grand Hall");
             req.setStatus(targetStatus);
+            req.setStart(Instant.now().plus(Duration.ofDays(10)));
             UpdateTicketTypeRequest tt = new UpdateTicketTypeRequest();
             tt.setId(ticketType.getId());
             tt.setName("VIP");
@@ -424,6 +425,7 @@ class EventServiceImplTest {
             req.setName("Test Event");
             req.setVenue("Test Venue");
             req.setStatus(EventStatusEnum.PUBLISHED);
+            req.setStart(Instant.now().plus(Duration.ofDays(10)));
             UpdateTicketTypeRequest tt = new UpdateTicketTypeRequest();
             tt.setId(ticketType.getId());
             tt.setName("General");
@@ -479,6 +481,41 @@ class EventServiceImplTest {
             assertThatThrownBy(() -> service.updateEventForOrganizer(organizerId, eventId, req))
                     .isInstanceOf(InvalidBusinessStateException.class)
                     .hasMessageContaining("after");
+        }
+
+        @Test
+        @DisplayName("refuses dates that could never sell: sales start at the event start, no sales end")
+        void neverSellable_refused() {
+            doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
+            when(ticketRepository.countActiveTicketsByEventId(eventId, TicketStatusEnum.CANCELLED)).thenReturn(0);
+
+            UpdateEventRequest req = buildRequest();
+            req.setStart(Instant.now().plus(Duration.ofDays(5)));
+            req.setEnd(Instant.now().plus(Duration.ofDays(6)));
+            req.setSalesStart(req.getStart());
+            req.setSalesEnd(null);
+
+            assertThatThrownBy(() -> service.updateEventForOrganizer(organizerId, eventId, req))
+                    .isInstanceOf(InvalidBusinessStateException.class)
+                    .hasMessageContaining("Sales would never open");
+        }
+
+        @Test
+        @DisplayName("refuses publishing with no event start and no sales end")
+        void publishWithoutClosingTime_refused() {
+            doNothing().when(authorizationService).requireOrganizerAccess(organizerId, eventId);
+            when(eventRepository.findByIdWithLock(eventId)).thenReturn(Optional.of(event));
+
+            UpdateEventRequest req = buildRequest();
+            req.setStatus(EventStatusEnum.PUBLISHED);
+            req.setStart(null);
+            req.setEnd(null);
+            req.setSalesEnd(null);
+
+            assertThatThrownBy(() -> service.updateEventForOrganizer(organizerId, eventId, req))
+                    .isInstanceOf(InvalidBusinessStateException.class)
+                    .hasMessageContaining("before publishing");
         }
     }
 }

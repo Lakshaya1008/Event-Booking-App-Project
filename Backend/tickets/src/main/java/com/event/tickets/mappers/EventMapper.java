@@ -63,19 +63,19 @@ public interface EventMapper {
     @AfterMapping
     default void computeSalesOpenForList(Event event,
                                          @MappingTarget ListPublishedEventResponseDto dto) {
-        dto.setSalesOpen(isSalesOpen(event.getSalesStart(), event.getSalesEnd()));
+        dto.setSalesOpen(isSalesOpen(event.getSalesStart(), event.salesCloseAt()));
     }
 
     @AfterMapping
     default void computeSalesOpenForDetail(Event event,
                                            @MappingTarget GetPublishedEventDetailsResponseDto dto) {
-        dto.setSalesOpen(isSalesOpen(event.getSalesStart(), event.getSalesEnd()));
+        dto.setSalesOpen(isSalesOpen(event.getSalesStart(), event.salesCloseAt()));
     }
 
-    private boolean isSalesOpen(Instant salesStart, Instant salesEnd) {
+    private boolean isSalesOpen(Instant salesStart, Instant closesAt) {
         Instant now = Instant.now();
         boolean started = salesStart == null || !now.isBefore(salesStart);
-        boolean notEnded = salesEnd == null || now.isBefore(salesEnd);
+        boolean notEnded = closesAt != null && now.isBefore(closesAt);
         return started && notEnded;
     }
 }

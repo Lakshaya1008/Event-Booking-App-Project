@@ -61,6 +61,16 @@ test("attendee buys a ticket in the browser: confirmation shown and the ticket e
   expect(Number(scalar(`select count(*) from tickets where purchaser_id = '${DEMO.users.attendee.id}'`))).toBe(before + 1);
 });
 
+test("an event whose sales are closed offers no purchase", async ({ page }) => {
+  await page.route(`**/api/v1/published-events/${DEMO.event}`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), salesOpen: false } });
+  });
+  await page.goto(`/events/${DEMO.event}`);
+  await expect(page.getByRole("button", { name: "Sales have closed" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Purchase Ticket" })).toHaveCount(0);
+});
+
 test("staff scans a ticket in the browser: page says VALID TICKET and the database has one VALID scan", async ({ page, request }) => {
   const attendee = await demoToken(request, "attendee");
   const bought = await purchase(request, attendee, DEMO.event, DEMO.general, 1);

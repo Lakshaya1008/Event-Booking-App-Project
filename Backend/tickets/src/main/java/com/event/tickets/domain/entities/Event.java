@@ -111,6 +111,11 @@ public class Event {
     @Column(name = "version")
     private Long version;
 
+    /** When sales stop: the sales end, or the event start when there is none. Null means no date, so nothing to sell. */
+    public Instant salesCloseAt() {
+        return salesEnd != null ? salesEnd : start;
+    }
+
     public boolean hasStaff(UUID userId) {
         return staff.stream().anyMatch(s -> s.getId().equals(userId));
     }
