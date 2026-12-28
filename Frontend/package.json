@@ -31,6 +31,7 @@
     "date-fns": "^4.4.0",
     "jwt-decode": "^4.0.0",
     "keycloak-js": "^26.2.5",
+    "lodash": "^4.17.15",
     "lucide-react": "^1.95.0",
     "oidc-client-ts": "^3.5.0",
     "react": "^19.3.1",
