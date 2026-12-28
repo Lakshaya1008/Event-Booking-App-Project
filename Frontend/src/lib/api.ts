@@ -96,10 +96,12 @@ async function request(
   )
     return response;
 
-  if (response.status === 401)
-    window.dispatchEvent(new CustomEvent(SESSION_ENDED, { detail: token }));
   // a proxy or a crashed server can answer with HTML instead of the error shape
   const error: unknown = await response.json().catch(() => undefined);
+  const code = isErrorResponse(error) ? error.code : undefined;
+  // an account with no record here is refused however often it signs in: show why instead
+  if (response.status === 401 && code !== "ACCOUNT_NOT_SET_UP")
+    window.dispatchEvent(new CustomEvent(SESSION_ENDED, { detail: token }));
   if (isErrorResponse(error)) {
     throw new ApiError(extractErrorMessage(error), response.status, error.code);
   }
