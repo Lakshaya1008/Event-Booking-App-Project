@@ -93,7 +93,7 @@ npx playwright install chromium
 node --env-file=../.env node_modules/@playwright/test/cli.js test
 ```
 
-For a stack at other addresses, set `E2E_WEB_URL`, `E2E_API_URL` and `E2E_KEYCLOAK_URL`. CI runs these tests on every pull request.
+For a stack at other addresses, set `E2E_WEB_URL`, `E2E_API_URL` and `E2E_KEYCLOAK_URL`. The tests also read the database with `docker compose exec db` from the repository root, so it must be the Compose project that resolves there. CI runs these tests on every pull request.
 
 ### Results
 
