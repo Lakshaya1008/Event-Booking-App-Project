@@ -72,7 +72,12 @@ async function request(
       0,
     );
   }
-  if (response.ok) return response;
+  // a Wi-Fi sign-in page or a proxy can answer 200 for the server; a save must not look done
+  if (
+    response.ok &&
+    !response.headers.get("content-type")?.includes("text/html")
+  )
+    return response;
 
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_ENDED));
   // a proxy or a crashed server can answer with HTML instead of the error shape

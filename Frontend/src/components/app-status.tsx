@@ -14,41 +14,56 @@ const watchConnection = (onChange: () => void) => {
 
 /** The two states every page shares: no connection, and a session the server no longer accepts. */
 const AppStatus = ({ children }: { children: ReactNode }) => {
-  const { signinRedirect, error } = useAuth();
+  const { signinRedirect, user } = useAuth();
+  const token = user?.access_token ?? "";
   const isOnline = useSyncExternalStore(
     watchConnection,
     () => navigator.onLine,
   );
-  const [sessionEnded, setSessionEnded] = useState(false);
-  const [triedSignIn, setTriedSignIn] = useState(false);
+  // the token the server refused: once sign-in renews it, the notice goes
+  const [refusedToken, setRefusedToken] = useState<string>();
+  const [unreachable, setUnreachable] = useState(false);
 
   useEffect(() => {
-    const end = () => setSessionEnded(true);
+    const end = () => setRefusedToken(token);
     window.addEventListener(SESSION_ENDED, end);
     return () => window.removeEventListener(SESSION_ENDED, end);
-  }, []);
+  }, [token]);
 
-  const signInAgain = () => {
+  const signInAgain = async () => {
+    setUnreachable(false);
+    // Ask first: a failed signinRedirect puts the whole app into loading, which empties the page
+    try {
+      const discovery = await fetch(
+        `${import.meta.env.VITE_KEYCLOAK_AUTHORITY}/.well-known/openid-configuration`,
+      );
+      if (!discovery.ok) throw new Error();
+    } catch {
+      setUnreachable(true);
+      return;
+    }
     // the callback page reads this and returns here
     localStorage.setItem(
       "redirectPath",
       window.location.pathname + window.location.search,
     );
-    setTriedSignIn(true);
-    signinRedirect(); // a failure lands in `error`, it does not throw
+    await signinRedirect();
   };
 
   return (
     <>
+      {/* shortcut: with a pop-up open, keyboard and screen reader users must close it to reach this;
+          make this its own dialog if that matters */}
       {/* over the page, not instead of it: what was being typed stays there to copy */}
-      {sessionEnded && (
+      {refusedToken === token && (
         <div
           role="alert"
-          className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-3 border-b border-destructive bg-card p-3 text-center text-sm"
+          data-session-notice
+          className="pointer-events-auto sticky top-0 z-[60] flex flex-wrap items-center justify-center gap-3 border-b border-destructive bg-card p-3 text-center text-sm"
         >
           <p>Your session ended. Sign in again. Copy anything unsaved first.</p>
           <Button onClick={signInAgain}>Sign in again</Button>
-          {triedSignIn && error && (
+          {unreachable && (
             <p className="w-full text-destructive">
               Couldn't reach sign-in. Try again in a few minutes.
             </p>
@@ -59,7 +74,7 @@ const AppStatus = ({ children }: { children: ReactNode }) => {
       {!isOnline && (
         <p
           role="status"
-          className="fixed inset-x-0 bottom-0 z-50 bg-foreground text-background text-center text-sm p-3"
+          className="sticky bottom-0 z-50 bg-foreground text-background text-center text-sm p-3"
         >
           You're offline. Some things won't work until the connection is back.
         </p>

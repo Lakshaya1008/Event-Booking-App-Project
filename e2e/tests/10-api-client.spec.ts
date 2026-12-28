@@ -1,4 +1,4 @@
-import { expect, Route, test } from "@playwright/test";
+import { expect, Page, Route, test } from "@playwright/test";
 import { login } from "../support/login";
 
 const down = (route: Route) =>
@@ -149,4 +149,64 @@ test("a QR image arriving after leaving the page is not kept", async ({ page }) 
   await (await arrived).finished();
   await page.waitForTimeout(500); // long enough for the reply to be turned into an image
   expect(made).toBe(0);
+});
+
+const noSignInServer = (page: Page) => page.route("**/.well-known/openid-configuration", (route) => route.abort());
+
+async function createForm(page: Page) {
+  await page.goto("/dashboard/events/create");
+  await page.getByPlaceholder("Event Name").fill("Half written");
+  await page.locator("textarea").first().fill("Some hall");
+}
+
+test("typed text survives a sign-in that cannot be reached", async ({ page }) => {
+  await login(page, "organizer");
+  await noSignInServer(page);
+  await page.route("**/api/v1/events", (route) => route.fulfill(ended));
+  await createForm(page);
+  await page.getByRole("button", { name: "Submit" }).click();
+  await page.getByRole("button", { name: "Sign in again" }).click();
+  await expect(page.getByText("Couldn't reach sign-in.")).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByPlaceholder("Event Name")).toHaveValue("Half written");
+});
+
+test("sign in again can be pressed while a pop-up window is open", async ({ page }) => {
+  await login(page, "organizer");
+  await noSignInServer(page);
+  await createForm(page);
+  await page.getByRole("button", { name: "Add Ticket Type" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByPlaceholder(/General Admission/).fill("Early bird");
+  await page.evaluate(() => window.dispatchEvent(new Event("session-ended")));
+  // by text: the pop-up hides the rest of the page from role queries, though a mouse still reaches it
+  await page.locator("button", { hasText: "Sign in again" }).click({ timeout: 3000 });
+  await expect(page.getByText("Couldn't reach sign-in.")).toBeVisible();
+  await page.waitForTimeout(500); // a closing pop-up stays on screen while it fades
+  await expect(dialog.getByPlaceholder(/General Admission/)).toHaveValue("Early bird");
+});
+
+test("a save answered by some other web page is not a success", async ({ page }) => {
+  await login(page, "organizer");
+  await page.route("**/api/v1/events", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<html>Sign in to this Wi-Fi</html>" }),
+  );
+  await createForm(page);
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText("We're having trouble right now.")).toBeVisible();
+  await expect(page).toHaveURL(/\/create$/);
+});
+
+test("the offline banner does not cover the end of the page", async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await login(page, "attendee");
+  await page.goto("/dashboard/tickets");
+  const next = page.getByText(/Page \d+ of \d+/);
+  await expect(next).toBeVisible();
+  await context.setOffline(true);
+  const banner = page.getByRole("status").filter({ hasText: "offline" });
+  await expect(banner).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const last = (await next.boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual((await banner.boundingBox())!.y);
 });

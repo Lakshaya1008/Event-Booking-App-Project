@@ -47,6 +47,7 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
@@ -59,6 +60,11 @@ function DialogContent({
           className,
         )}
         {...props}
+        onInteractOutside={(event) => {
+          // the session notice sits over the dialog; using it must not close what is being typed
+          if ((event.target as Element).closest("[data-session-notice]")) event.preventDefault();
+          onInteractOutside?.(event);
+        }}
       >
         {children}
         <DialogPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
