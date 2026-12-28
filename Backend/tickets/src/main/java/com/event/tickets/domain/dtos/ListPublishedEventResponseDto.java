@@ -1,6 +1,7 @@
 package com.event.tickets.domain.dtos;
 
 import com.event.tickets.domain.entities.EventStatusEnum;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -14,12 +15,16 @@ public class ListPublishedEventResponseDto {
 
     private UUID id;
     private String name;
+    @Schema(nullable = true)
     private Instant start;
+    @Schema(nullable = true)
     private Instant end;
     private String venue;
 
+    @Schema(nullable = true)
     private Instant salesStart;
 
+    @Schema(nullable = true)
     private Instant salesEnd;
 
     private boolean salesOpen;

@@ -1,6 +1,7 @@
 package com.event.tickets.domain.dtos;
 
 import com.event.tickets.domain.entities.EventStatusEnum;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
@@ -46,12 +47,14 @@ public class CreateEventRequestDto {
     @Valid
     private List<CreateTicketTypeRequestDto> ticketTypes;
 
+    @Schema(hidden = true)
     @AssertTrue(message = "Event end date must be after start date")
     public boolean isEndAfterStart() {
         if (start == null || end == null) return true; // individual @NotNull handles nulls
         return end.isAfter(start);
     }
 
+    @Schema(hidden = true)
     @AssertTrue(message = "Sales end date must be after sales start date")
     public boolean isSalesEndAfterSalesStart() {
         if (salesStart == null || salesEnd == null) return true;

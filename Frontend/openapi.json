@@ -1,0 +1,3249 @@
+{
+  "components" : {
+    "schemas" : {
+      "AssignRoleRequestDto" : {
+        "properties" : {
+          "roleName" : {
+            "minLength" : 1,
+            "pattern" : "^(ADMIN|ORGANIZER|ATTENDEE|STAFF)$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "roleName" ],
+        "type" : "object"
+      },
+      "AssignStaffRequestDto" : {
+        "properties" : {
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "userId" ],
+        "type" : "object"
+      },
+      "Attendee" : {
+        "properties" : {
+          "attendeeEmail" : {
+            "type" : "string"
+          },
+          "attendeeName" : {
+            "type" : "string"
+          },
+          "purchaseDate" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "ticketStatus" : {
+            "type" : "string"
+          },
+          "ticketType" : {
+            "type" : "string"
+          },
+          "validationCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "attendeeEmail", "attendeeName", "purchaseDate", "ticketStatus", "ticketType", "validationCount" ],
+        "type" : "object"
+      },
+      "AttendeesReportDto" : {
+        "properties" : {
+          "attendees" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Attendee"
+            },
+            "type" : "array"
+          },
+          "eventName" : {
+            "type" : "string"
+          },
+          "totalAttendees" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "attendees", "eventName", "totalAttendees" ],
+        "type" : "object"
+      },
+      "AuditLogDto" : {
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "actorId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "actorName" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "details" : {
+            "type" : [ "string", "null" ]
+          },
+          "eventId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "eventName" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "resourceId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "resourceType" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetUserId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "targetUserName" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "action", "createdAt", "id" ],
+        "type" : "object"
+      },
+      "AvailableRolesResponseDto" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "message", "roles" ],
+        "type" : "object"
+      },
+      "CreateDiscountRequestDto" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "discountType" : {
+            "enum" : [ "PERCENTAGE", "FIXED_AMOUNT" ],
+            "type" : "string"
+          },
+          "validFrom" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "validTo" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "value" : {
+            "minimum" : 0.01,
+            "type" : "number"
+          }
+        },
+        "required" : [ "discountType", "validFrom", "validTo", "value" ],
+        "type" : "object"
+      },
+      "CreateEventRequestDto" : {
+        "properties" : {
+          "end" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "maxCapacity" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "salesEnd" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "salesStart" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "start" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "ticketTypes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CreateTicketTypeRequestDto"
+            },
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "venue" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "end", "name", "start", "ticketTypes", "venue" ],
+        "type" : "object"
+      },
+      "CreateEventResponseDto" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "end" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesEnd" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "salesStart" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "start" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "PUBLISHED", "CANCELLED", "COMPLETED" ],
+            "type" : "string"
+          },
+          "ticketTypes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CreateTicketTypeResponseDto"
+            },
+            "type" : "array"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "venue" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "name", "status", "ticketTypes", "updatedAt", "venue" ],
+        "type" : "object"
+      },
+      "CreateTicketTypeRequestDto" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "name" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "price" : {
+            "minimum" : 0.0,
+            "type" : "number"
+          },
+          "totalAvailable" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "name", "price" ],
+        "type" : "object"
+      },
+      "CreateTicketTypeResponseDto" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "totalAvailable" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "name", "price", "updatedAt" ],
+        "type" : "object"
+      },
+      "DiscountResponseDto" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "createdBy" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "discountType" : {
+            "enum" : [ "PERCENTAGE", "FIXED_AMOUNT" ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "ticketTypeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "ticketTypeName" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "validFrom" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "validTo" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "active", "createdAt", "discountType", "id", "ticketTypeId", "ticketTypeName", "updatedAt", "validFrom", "validTo", "value" ],
+        "type" : "object"
+      },
+      "EventStaffResponseDto" : {
+        "properties" : {
+          "eventId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "eventName" : {
+            "type" : "string"
+          },
+          "staffMembers" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StaffMemberDto"
+            },
+            "type" : "array"
+          },
+          "totalStaffCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "eventId", "eventName", "staffMembers", "totalStaffCount" ],
+        "type" : "object"
+      },
+      "GenerateInviteCodeRequestDto" : {
+        "properties" : {
+          "eventId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "expirationHours" : {
+            "exclusiveMinimum" : 0,
+            "format" : "int32",
+            "maximum" : 8760,
+            "type" : "integer"
+          },
+          "roleName" : {
+            "minLength" : 1,
+            "pattern" : "^(ADMIN|ORGANIZER|ATTENDEE|STAFF)$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "expirationHours", "roleName" ],
+        "type" : "object"
+      },
+      "GetEventDetailsResponseDto" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "end" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesEnd" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "salesStart" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "start" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "PUBLISHED", "CANCELLED", "COMPLETED" ],
+            "type" : "string"
+          },
+          "ticketTypes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GetEventDetailsTicketTypesResponseDto"
+            },
+            "type" : "array"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "venue" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "name", "status", "ticketTypes", "updatedAt", "venue" ],
+        "type" : "object"
+      },
+      "GetEventDetailsTicketTypesResponseDto" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "totalAvailable" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "name", "price", "updatedAt" ],
+        "type" : "object"
+      },
+      "GetPublishedEventDetailsResponseDto" : {
+        "properties" : {
+          "end" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesEnd" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "salesOpen" : {
+            "type" : "boolean"
+          },
+          "salesStart" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "start" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "PUBLISHED", "CANCELLED", "COMPLETED" ],
+            "type" : "string"
+          },
+          "ticketTypes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GetPublishedEventDetailsTicketTypesResponseDto"
+            },
+            "type" : "array"
+          },
+          "venue" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "salesOpen", "status", "ticketTypes", "venue" ],
+        "type" : "object"
+      },
+      "GetPublishedEventDetailsTicketTypesResponseDto" : {
+        "properties" : {
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "totalAvailable" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "required" : [ "id", "name", "price" ],
+        "type" : "object"
+      },
+      "GetTicketResponseDto" : {
+        "properties" : {
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "discountApplied" : {
+            "type" : [ "number", "null" ]
+          },
+          "eventEnd" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "eventName" : {
+            "type" : "string"
+          },
+          "eventStart" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "eventVenue" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "originalPrice" : {
+            "type" : [ "number", "null" ]
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "pricePaid" : {
+            "type" : [ "number", "null" ]
+          },
+          "status" : {
+            "enum" : [ "PURCHASED", "VALIDATED", "CANCELLED" ],
+            "type" : "string"
+          },
+          "ticketTypeName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "eventName", "eventVenue", "id", "price", "status", "ticketTypeName" ],
+        "type" : "object"
+      },
+      "InviteCodeResponseDto" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "createdByUserId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "eventId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "eventName" : {
+            "type" : [ "string", "null" ]
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "redeemedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "redeemedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "revokedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "revokedReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "roleName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "createdAt", "createdBy", "createdByUserId", "expiresAt", "id", "roleName", "status" ],
+        "type" : "object"
+      },
+      "ListEventResponseDto" : {
+        "properties" : {
+          "end" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesEnd" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "salesStart" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "start" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "PUBLISHED", "CANCELLED", "COMPLETED" ],
+            "type" : "string"
+          },
+          "ticketTypes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ListEventTicketTypeResponseDto"
+            },
+            "type" : "array"
+          },
+          "venue" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "status", "ticketTypes", "venue" ],
+        "type" : "object"
+      },
+      "ListEventTicketTypeResponseDto" : {
+        "properties" : {
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "totalAvailable" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "required" : [ "id", "name", "price" ],
+        "type" : "object"
+      },
+      "ListPublishedEventResponseDto" : {
+        "properties" : {
+          "end" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesEnd" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "salesOpen" : {
+            "type" : "boolean"
+          },
+          "salesStart" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "start" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "venue" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "salesOpen", "venue" ],
+        "type" : "object"
+      },
+      "ListTicketResponseDto" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "eventName" : {
+            "type" : "string"
+          },
+          "eventStart" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "pricePaid" : {
+            "type" : [ "number", "null" ]
+          },
+          "status" : {
+            "enum" : [ "PURCHASED", "VALIDATED", "CANCELLED" ],
+            "type" : "string"
+          },
+          "ticketType" : {
+            "$ref" : "#/components/schemas/ListTicketTicketTypeResponseDto"
+          }
+        },
+        "required" : [ "createdAt", "eventName", "id", "status", "ticketType" ],
+        "type" : "object"
+      },
+      "ListTicketTicketTypeResponseDto" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "id", "name", "price" ],
+        "type" : "object"
+      },
+      "PageAuditLogDto" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AuditLogDto"
+            },
+            "type" : "array"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfElements" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "content", "empty", "first", "last", "number", "numberOfElements", "pageable", "size", "sort", "totalElements", "totalPages" ],
+        "type" : "object"
+      },
+      "PageInviteCodeResponseDto" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InviteCodeResponseDto"
+            },
+            "type" : "array"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfElements" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "content", "empty", "first", "last", "number", "numberOfElements", "pageable", "size", "sort", "totalElements", "totalPages" ],
+        "type" : "object"
+      },
+      "PageListEventResponseDto" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ListEventResponseDto"
+            },
+            "type" : "array"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfElements" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "content", "empty", "first", "last", "number", "numberOfElements", "pageable", "size", "sort", "totalElements", "totalPages" ],
+        "type" : "object"
+      },
+      "PageListPublishedEventResponseDto" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ListPublishedEventResponseDto"
+            },
+            "type" : "array"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfElements" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "content", "empty", "first", "last", "number", "numberOfElements", "pageable", "size", "sort", "totalElements", "totalPages" ],
+        "type" : "object"
+      },
+      "PageListTicketResponseDto" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ListTicketResponseDto"
+            },
+            "type" : "array"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfElements" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "content", "empty", "first", "last", "number", "numberOfElements", "pageable", "size", "sort", "totalElements", "totalPages" ],
+        "type" : "object"
+      },
+      "PageTicketValidationResponseDto" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TicketValidationResponseDto"
+            },
+            "type" : "array"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfElements" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "content", "empty", "first", "last", "number", "numberOfElements", "pageable", "size", "sort", "totalElements", "totalPages" ],
+        "type" : "object"
+      },
+      "PageUserApprovalDto" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UserApprovalDto"
+            },
+            "type" : "array"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfElements" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableObject"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "content", "empty", "first", "last", "number", "numberOfElements", "pageable", "size", "sort", "totalElements", "totalPages" ],
+        "type" : "object"
+      },
+      "Pageable" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "sort" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "PageableObject" : {
+        "properties" : {
+          "offset" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "pageNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageSize" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "paged" : {
+            "type" : "boolean"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortObject"
+          },
+          "unpaged" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "offset", "pageNumber", "pageSize", "paged", "sort", "unpaged" ],
+        "type" : "object"
+      },
+      "PurchaseTicketRequestDto" : {
+        "properties" : {
+          "quantity" : {
+            "format" : "int32",
+            "maximum" : 10,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "quantity" ],
+        "type" : "object"
+      },
+      "RedeemInviteCodeRequestDto" : {
+        "properties" : {
+          "code" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "code" ],
+        "type" : "object"
+      },
+      "RedeemInviteCodeResponseDto" : {
+        "properties" : {
+          "currentRoles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "eventName" : {
+            "type" : [ "string", "null" ]
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "requiresApproval" : {
+            "type" : "boolean"
+          },
+          "roleAssigned" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "currentRoles", "message", "requiresApproval", "roleAssigned" ],
+        "type" : "object"
+      },
+      "RegisterRequestDto" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "inviteCode" : {
+            "pattern" : "^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$",
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 100,
+            "minLength" : 2,
+            "type" : "string"
+          },
+          "password" : {
+            "maxLength" : 128,
+            "minLength" : 8,
+            "pattern" : "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!@#$%^&*]).*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "name", "password" ],
+        "type" : "object"
+      },
+      "RegisterResponseDto" : {
+        "properties" : {
+          "assignedRole" : {
+            "type" : [ "string", "null" ]
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "instructions" : {
+            "type" : [ "string", "null" ]
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "requiresApproval" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "email", "message", "requiresApproval" ],
+        "type" : "object"
+      },
+      "RejectReasonDto" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 3,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "SalesDashboardDto" : {
+        "properties" : {
+          "eventName" : {
+            "type" : "string"
+          },
+          "ticketTypeBreakdown" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TicketTypeSales"
+            },
+            "type" : "array"
+          },
+          "totalDiscountGiven" : {
+            "type" : "number"
+          },
+          "totalRevenueBeforeDiscount" : {
+            "type" : "number"
+          },
+          "totalRevenueFinal" : {
+            "type" : "number"
+          },
+          "totalTicketsSold" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "eventName", "ticketTypeBreakdown", "totalDiscountGiven", "totalRevenueBeforeDiscount", "totalRevenueFinal", "totalTicketsSold" ],
+        "type" : "object"
+      },
+      "SortObject" : {
+        "properties" : {
+          "empty" : {
+            "type" : "boolean"
+          },
+          "sorted" : {
+            "type" : "boolean"
+          },
+          "unsorted" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "empty", "sorted", "unsorted" ],
+        "type" : "object"
+      },
+      "StaffMemberDto" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "userName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "userId", "userName" ],
+        "type" : "object"
+      },
+      "TicketTypeSales" : {
+        "properties" : {
+          "basePrice" : {
+            "type" : "number"
+          },
+          "discountGiven" : {
+            "type" : "number"
+          },
+          "remaining" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "revenueBeforeDiscount" : {
+            "type" : "number"
+          },
+          "revenueFinal" : {
+            "type" : "number"
+          },
+          "sold" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "ticketTypeName" : {
+            "type" : "string"
+          },
+          "totalAvailable" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "required" : [ "basePrice", "discountGiven", "revenueBeforeDiscount", "revenueFinal", "sold", "ticketTypeName" ],
+        "type" : "object"
+      },
+      "TicketValidationRequestDto" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "method" : {
+            "enum" : [ "QR_SCAN", "MANUAL" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "method" ],
+        "type" : "object"
+      },
+      "TicketValidationResponseDto" : {
+        "properties" : {
+          "status" : {
+            "enum" : [ "VALID", "INVALID", "EXPIRED" ],
+            "type" : "string"
+          },
+          "ticketId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "validatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "validatedById" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "validatedByName" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "status", "ticketId", "validatedAt" ],
+        "type" : "object"
+      },
+      "UpdateEventRequestDto" : {
+        "properties" : {
+          "end" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "maxCapacity" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "salesEnd" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "salesStart" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "start" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "PUBLISHED", "CANCELLED", "COMPLETED" ],
+            "type" : "string"
+          },
+          "ticketTypes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UpdateTicketTypeRequestDto"
+            },
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "venue" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "status", "ticketTypes", "venue" ],
+        "type" : "object"
+      },
+      "UpdateEventResponseDto" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "end" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesEnd" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "salesStart" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "start" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "PUBLISHED", "CANCELLED", "COMPLETED" ],
+            "type" : "string"
+          },
+          "ticketTypes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UpdateTicketTypeResponseDto"
+            },
+            "type" : "array"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "venue" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "name", "status", "ticketTypes", "updatedAt", "venue" ],
+        "type" : "object"
+      },
+      "UpdateTicketTypeRequestDto" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "price" : {
+            "minimum" : 0.0,
+            "type" : "number"
+          },
+          "totalAvailable" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "name", "price" ],
+        "type" : "object"
+      },
+      "UpdateTicketTypeResponseDto" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "totalAvailable" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "name", "price", "updatedAt" ],
+        "type" : "object"
+      },
+      "UserApprovalDto" : {
+        "properties" : {
+          "approvalStatus" : {
+            "type" : "string"
+          },
+          "approvedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "approvedByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "rejectedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "rejectionReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "roles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "userId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "approvalStatus", "email", "name", "roles", "userId" ],
+        "type" : "object"
+      },
+      "UserRolesResponseDto" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "userName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "roles", "userId", "userName" ],
+        "type" : "object"
+      }
+    }
+  },
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/v1/admin/approvals" : {
+      "get" : {
+        "operationId" : "getAllUsersWithApprovalStatus",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageUserApprovalDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "approval-controller" ]
+      }
+    },
+    "/api/v1/admin/approvals/pending" : {
+      "get" : {
+        "operationId" : "getPendingApprovals",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageUserApprovalDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "approval-controller" ]
+      }
+    },
+    "/api/v1/admin/approvals/{userId}/approve" : {
+      "post" : {
+        "operationId" : "approveUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "additionalProperties" : {
+                    "type" : "string"
+                  },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "approval-controller" ]
+      }
+    },
+    "/api/v1/admin/approvals/{userId}/reject" : {
+      "post" : {
+        "operationId" : "rejectUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectReasonDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "additionalProperties" : {
+                    "type" : "string"
+                  },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "approval-controller" ]
+      }
+    },
+    "/api/v1/admin/roles" : {
+      "get" : {
+        "operationId" : "getAvailableRoles",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AvailableRolesResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-governance-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{userId}/roles" : {
+      "get" : {
+        "operationId" : "getUserRoles",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserRolesResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-governance-controller" ]
+      },
+      "post" : {
+        "operationId" : "assignRoleToUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignRoleRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserRolesResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-governance-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{userId}/roles/{roleName}" : {
+      "delete" : {
+        "operationId" : "revokeRoleFromUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "roleName",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserRolesResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-governance-controller" ]
+      }
+    },
+    "/api/v1/audit" : {
+      "get" : {
+        "operationId" : "getAllAuditLogs",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        }, {
+          "in" : "query",
+          "name" : "action",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "REGISTRATION_ATTEMPT", "REGISTRATION_SUCCESS", "REGISTRATION_FAILED", "USER_APPROVED", "USER_REJECTED", "APPROVAL_GATE_VIOLATION", "ROLE_ASSIGNED", "ROLE_REVOKED", "ADMIN_ROLE_GRANTED_VIA_INVITE", "STAFF_ASSIGNED", "STAFF_REMOVED", "INVITE_CREATED", "INVITE_REDEEMED", "INVITE_REVOKED", "EVENT_CREATED", "EVENT_UPDATED", "EVENT_DELETED", "EVENT_CANCELLED", "TICKET_VALIDATED", "TICKET_PURCHASED", "TICKET_PURCHASE_FAILED", "TICKET_CANCELLED_BY_EVENT", "ORGANIZER_SELF_PURCHASE", "QR_CODE_VIEWED", "QR_CODE_DOWNLOADED_PNG", "QR_CODE_DOWNLOADED_PDF", "SALES_REPORT_EXPORTED", "FAILED_TICKET_VALIDATION", "FAILED_INVITE_REDEMPTION" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageAuditLogDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "audit-controller" ]
+      }
+    },
+    "/api/v1/audit/events/{eventId}" : {
+      "get" : {
+        "operationId" : "getEventAuditLogs",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageAuditLogDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "audit-controller" ]
+      }
+    },
+    "/api/v1/audit/me" : {
+      "get" : {
+        "operationId" : "getMyAuditLogs",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageAuditLogDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "audit-controller" ]
+      }
+    },
+    "/api/v1/audit/users/{userId}" : {
+      "get" : {
+        "operationId" : "getAuditLogsForUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageAuditLogDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "audit-controller" ]
+      }
+    },
+    "/api/v1/auth/claim-account" : {
+      "post" : {
+        "operationId" : "claimAccount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegisterResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegisterResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/events" : {
+      "get" : {
+        "operationId" : "listEvents",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageListEventResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      },
+      "post" : {
+        "operationId" : "createEvent",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateEventRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreateEventResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}" : {
+      "delete" : {
+        "operationId" : "deleteEvent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      },
+      "get" : {
+        "operationId" : "getEvent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GetEventDetailsResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateEvent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateEventRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UpdateEventResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/attendees-report" : {
+      "get" : {
+        "operationId" : "getAttendeesReport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AttendeesReportDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/sales-dashboard" : {
+      "get" : {
+        "operationId" : "getSalesDashboard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SalesDashboardDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/sales-report.xlsx" : {
+      "get" : {
+        "operationId" : "exportSalesReportExcel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/staff" : {
+      "get" : {
+        "operationId" : "listEventStaff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventStaffResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-staff-controller" ]
+      },
+      "post" : {
+        "operationId" : "assignStaffToEvent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignStaffRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventStaffResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-staff-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/staff/{userId}" : {
+      "delete" : {
+        "operationId" : "removeStaffFromEvent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventStaffResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-staff-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/ticket-types" : {
+      "get" : {
+        "operationId" : "listTicketTypes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CreateTicketTypeResponseDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-type-controller" ]
+      },
+      "post" : {
+        "operationId" : "createTicketType",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTicketTypeRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreateTicketTypeResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-type-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/ticket-types/{ticketTypeId}" : {
+      "delete" : {
+        "operationId" : "deleteTicketType",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ticketTypeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-type-controller" ]
+      },
+      "get" : {
+        "operationId" : "getTicketType",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ticketTypeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreateTicketTypeResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-type-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateTicketType",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ticketTypeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateTicketTypeRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UpdateTicketTypeResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-type-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/ticket-types/{ticketTypeId}/discounts" : {
+      "get" : {
+        "operationId" : "listDiscounts",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ticketTypeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DiscountResponseDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "discount-controller" ]
+      },
+      "post" : {
+        "operationId" : "createDiscount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ticketTypeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateDiscountRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DiscountResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "discount-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/ticket-types/{ticketTypeId}/discounts/{discountId}" : {
+      "delete" : {
+        "operationId" : "deleteDiscount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ticketTypeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "discountId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "discount-controller" ]
+      },
+      "get" : {
+        "operationId" : "getDiscount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ticketTypeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "discountId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DiscountResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "discount-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateDiscount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ticketTypeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "discountId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateDiscountRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DiscountResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "discount-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}/ticket-types/{ticketTypeId}/tickets" : {
+      "post" : {
+        "operationId" : "purchaseTicket",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ticketTypeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PurchaseTicketRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/GetTicketResponseDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-type-controller" ]
+      }
+    },
+    "/api/v1/invites" : {
+      "get" : {
+        "operationId" : "listInviteCodes",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageInviteCodeResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invite-code-controller" ]
+      },
+      "post" : {
+        "operationId" : "generateInviteCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GenerateInviteCodeRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InviteCodeResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invite-code-controller" ]
+      }
+    },
+    "/api/v1/invites/events/{eventId}" : {
+      "get" : {
+        "operationId" : "listEventInviteCodes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageInviteCodeResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invite-code-controller" ]
+      }
+    },
+    "/api/v1/invites/redeem" : {
+      "post" : {
+        "operationId" : "redeemInviteCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RedeemInviteCodeRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RedeemInviteCodeResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invite-code-controller" ]
+      }
+    },
+    "/api/v1/invites/{codeId}" : {
+      "delete" : {
+        "operationId" : "revokeInviteCode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "codeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "reason",
+          "required" : false,
+          "schema" : {
+            "default" : "No reason provided",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invite-code-controller" ]
+      }
+    },
+    "/api/v1/published-events" : {
+      "get" : {
+        "operationId" : "listPublishedEvents",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageListPublishedEventResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "published-event-controller" ]
+      }
+    },
+    "/api/v1/published-events/{eventId}" : {
+      "get" : {
+        "operationId" : "getPublishedEventDetails",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GetPublishedEventDetailsResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "published-event-controller" ]
+      }
+    },
+    "/api/v1/ticket-validations" : {
+      "post" : {
+        "operationId" : "validateTicket",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TicketValidationRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketValidationResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-validation-controller" ]
+      }
+    },
+    "/api/v1/ticket-validations/events/{eventId}" : {
+      "get" : {
+        "operationId" : "listValidationsForEvent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageTicketValidationResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-validation-controller" ]
+      }
+    },
+    "/api/v1/ticket-validations/tickets/{ticketId}" : {
+      "get" : {
+        "operationId" : "getValidationsByTicket",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "ticketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TicketValidationResponseDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-validation-controller" ]
+      }
+    },
+    "/api/v1/tickets" : {
+      "get" : {
+        "operationId" : "listTickets",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pageable",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/Pageable"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageListTicketResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-controller" ]
+      }
+    },
+    "/api/v1/tickets/{ticketId}" : {
+      "get" : {
+        "operationId" : "getTicket",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "ticketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GetTicketResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-controller" ]
+      }
+    },
+    "/api/v1/tickets/{ticketId}/qr-codes" : {
+      "get" : {
+        "operationId" : "getTicketQrCode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "ticketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-controller" ]
+      }
+    },
+    "/api/v1/tickets/{ticketId}/qr-codes/pdf" : {
+      "get" : {
+        "operationId" : "downloadQrCodePdf",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "ticketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-controller" ]
+      }
+    },
+    "/api/v1/tickets/{ticketId}/qr-codes/png" : {
+      "get" : {
+        "operationId" : "downloadQrCodePng",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "ticketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-controller" ]
+      }
+    },
+    "/api/v1/tickets/{ticketId}/qr-codes/view" : {
+      "get" : {
+        "operationId" : "viewQrCode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "ticketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ticket-controller" ]
+      }
+    }
+  }
+}

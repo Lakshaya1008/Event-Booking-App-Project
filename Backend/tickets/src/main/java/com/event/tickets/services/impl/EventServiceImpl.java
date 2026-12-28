@@ -3,6 +3,8 @@ package com.event.tickets.services.impl;
 import com.event.tickets.domain.CreateEventRequest;
 import com.event.tickets.domain.UpdateEventRequest;
 import com.event.tickets.domain.UpdateTicketTypeRequest;
+import com.event.tickets.domain.dtos.AttendeesReportDto;
+import com.event.tickets.domain.dtos.SalesDashboardDto;
 import com.event.tickets.domain.entities.AuditAction;
 import com.event.tickets.domain.entities.AuditLog;
 import com.event.tickets.domain.entities.Event;
@@ -375,7 +377,7 @@ public class EventServiceImpl implements EventService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<String, Object> getSalesDashboard(UUID organizerId, UUID eventId) {
+    public SalesDashboardDto getSalesDashboard(UUID organizerId, UUID eventId) {
         authorizationService.requireOrganizerAccess(organizerId, eventId);
 
         Event event = eventRepository.findById(eventId)
@@ -397,7 +399,7 @@ public class EventServiceImpl implements EventService {
         BigDecimal totalRevenueBeforeDiscount = BigDecimal.ZERO;
         BigDecimal totalDiscountGiven = BigDecimal.ZERO;
         BigDecimal totalRevenueFinal = BigDecimal.ZERO;
-        List<Map<String, Object>> ticketTypeStats = new ArrayList<>();
+        List<SalesDashboardDto.TicketTypeSales> ticketTypeStats = new ArrayList<>();
 
         for (TicketType ticketType : event.getTicketTypes()) {
             Object[] row = statsMap.get(ticketType.getId());
@@ -418,31 +420,18 @@ public class EventServiceImpl implements EventService {
             Integer remaining = ticketType.getTotalAvailable() != null
                     ? ticketType.getTotalAvailable() - soldCount : null;
 
-            Map<String, Object> typeStats = new HashMap<>();
-            typeStats.put("ticketTypeName", ticketType.getName());
-            typeStats.put("basePrice", ticketType.getPrice());
-            typeStats.put("totalAvailable", ticketType.getTotalAvailable());
-            typeStats.put("sold", soldCount);
-            typeStats.put("remaining", remaining);
-            typeStats.put("revenueBeforeDiscount", revenueBeforeDiscount);
-            typeStats.put("discountGiven", discountGiven);
-            typeStats.put("revenueFinal", revenueFinal);
-            ticketTypeStats.add(typeStats);
+            ticketTypeStats.add(new SalesDashboardDto.TicketTypeSales(
+                    ticketType.getName(), ticketType.getPrice(), ticketType.getTotalAvailable(),
+                    soldCount, remaining, revenueBeforeDiscount, discountGiven, revenueFinal));
         }
 
-        Map<String, Object> dashboard = new HashMap<>();
-        dashboard.put("eventName", event.getName());
-        dashboard.put("totalTicketsSold", totalTicketsSold);
-        dashboard.put("totalRevenueBeforeDiscount", totalRevenueBeforeDiscount);
-        dashboard.put("totalDiscountGiven", totalDiscountGiven);
-        dashboard.put("totalRevenueFinal", totalRevenueFinal);
-        dashboard.put("ticketTypeBreakdown", ticketTypeStats);
-        return dashboard;
+        return new SalesDashboardDto(event.getName(), totalTicketsSold, totalRevenueBeforeDiscount,
+                totalDiscountGiven, totalRevenueFinal, ticketTypeStats);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Map<String, Object> getAttendeesReport(UUID organizerId, UUID eventId) {
+    public AttendeesReportDto getAttendeesReport(UUID organizerId, UUID eventId) {
         authorizationService.requireOrganizerAccess(organizerId, eventId);
 
         Event event = eventRepository.findById(eventId)
@@ -453,23 +442,12 @@ public class EventServiceImpl implements EventService {
         List<Object[]> rows = ticketRepository.findAttendeeReportByEventId(
                 eventId, TicketStatusEnum.CANCELLED);
 
-        List<Map<String, Object>> attendeesList = new ArrayList<>();
-        for (Object[] row : rows) {
-            Map<String, Object> info = new HashMap<>();
-            info.put("attendeeName",      row[0]);
-            info.put("attendeeEmail",     row[1]);
-            info.put("ticketType",        row[2]);
-            info.put("ticketStatus",      row[3] != null ? row[3].toString() : null);
-            info.put("purchaseDate",      row[4]);
-            info.put("validationCount",   row[5] != null ? ((Number) row[5]).intValue() : 0);
-            attendeesList.add(info);
-        }
-
-        Map<String, Object> report = new HashMap<>();
-        report.put("eventName", event.getName());
-        report.put("totalAttendees", attendeesList.size());
-        report.put("attendees", attendeesList);
-        return report;
+        List<AttendeesReportDto.Attendee> attendees = rows.stream()
+                .map(row -> new AttendeesReportDto.Attendee(
+                        (String) row[0], (String) row[1], (String) row[2], row[3].toString(),
+                        (Instant) row[4], row[5] != null ? ((Number) row[5]).intValue() : 0))
+                .toList();
+        return new AttendeesReportDto(event.getName(), attendees.size(), attendees);
     }
 
     // ── SCHEDULED: auto-complete past events ──────────────────────────────────

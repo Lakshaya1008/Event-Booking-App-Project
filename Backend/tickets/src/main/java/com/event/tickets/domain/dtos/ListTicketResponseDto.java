@@ -1,6 +1,7 @@
 package com.event.tickets.domain.dtos;
 
 import com.event.tickets.domain.entities.TicketStatusEnum;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -16,7 +17,9 @@ public class ListTicketResponseDto {
   private TicketStatusEnum status;
   private ListTicketTicketTypeResponseDto ticketType;
   private String eventName;
+  @Schema(nullable = true)
   private Instant eventStart;
   private Instant createdAt; // when it was bought
+  @Schema(nullable = true)
   private BigDecimal pricePaid;
 }

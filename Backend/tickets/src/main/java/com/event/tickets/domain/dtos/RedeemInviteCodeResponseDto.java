@@ -1,5 +1,6 @@
 package com.event.tickets.domain.dtos;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -17,6 +18,7 @@ public class RedeemInviteCodeResponseDto {
     private String roleAssigned;
 
     /** Event name if this was a STAFF code scoped to a specific event. Null otherwise. */
+    @Schema(nullable = true)
     private String eventName;
 
     private boolean requiresApproval;

@@ -5,6 +5,7 @@ import com.event.tickets.domain.CreateEventRequest;
 import com.event.tickets.domain.CreateTicketTypeRequest;
 import com.event.tickets.domain.UpdateEventRequest;
 import com.event.tickets.domain.UpdateTicketTypeRequest;
+import com.event.tickets.domain.dtos.SalesDashboardDto;
 import com.event.tickets.domain.entities.*;
 import com.event.tickets.exceptions.*;
 import com.event.tickets.repositories.*;
@@ -282,12 +283,12 @@ class EventServiceImplTest {
             when(ticketRepository.findSalesStatsByEventId(eventId, TicketStatusEnum.CANCELLED))
                     .thenReturn(List.<Object[]>of(statsRow));
 
-            Map<String, Object> dashboard = service.getSalesDashboard(organizerId, eventId);
+            SalesDashboardDto dashboard = service.getSalesDashboard(organizerId, eventId);
 
-            assertThat(dashboard.get("totalTicketsSold")).isEqualTo(3);
-            assertThat((BigDecimal) dashboard.get("totalRevenueFinal"))
+            assertThat(dashboard.totalTicketsSold()).isEqualTo(3);
+            assertThat(dashboard.totalRevenueFinal())
                     .isEqualByComparingTo("270.00");
-            assertThat((BigDecimal) dashboard.get("totalDiscountGiven"))
+            assertThat(dashboard.totalDiscountGiven())
                     .isEqualByComparingTo("30.00");
 
             // Must have used the aggregate query — NOT iterated ticket collections
@@ -303,10 +304,10 @@ class EventServiceImplTest {
             when(ticketRepository.findSalesStatsByEventId(eventId, TicketStatusEnum.CANCELLED))
                     .thenReturn(List.of());
 
-            Map<String, Object> dashboard = service.getSalesDashboard(organizerId, eventId);
+            SalesDashboardDto dashboard = service.getSalesDashboard(organizerId, eventId);
 
-            assertThat(dashboard.get("totalTicketsSold")).isEqualTo(0);
-            assertThat((BigDecimal) dashboard.get("totalRevenueFinal"))
+            assertThat(dashboard.totalTicketsSold()).isEqualTo(0);
+            assertThat(dashboard.totalRevenueFinal())
                     .isEqualByComparingTo("0.00");
         }
     }
