@@ -82,6 +82,19 @@ mvn verify                        # the whole suite, PostgreSQL tests included
 
 The PostgreSQL tests use the `test-db` service from `docker-compose.yml`. It needs the `.env` from the Run section, because Compose reads the whole file. If `TEST_PG_URL` is not set they fail instead of being skipped. Each run creates its own empty database on that server and drops it afterwards. CI starts `test-db` and runs `mvn verify` on every push and pull request, and publishes the counts and coverage in the run summary.
 
+### Browser tests
+
+They drive the whole Compose stack from the Run section. Use a throwaway stack: they create events, tickets and users, and the last file uses up the request limit on purpose.
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+node --env-file=../.env node_modules/@playwright/test/cli.js test
+```
+
+For a stack at other addresses, set `E2E_WEB_URL`, `E2E_API_URL` and `E2E_KEYCLOAK_URL`. CI runs these tests on every pull request.
+
 ### Results
 
 Measured on a laptop-class Linux container with Docker 29, Java 21, `mvn verify` with `test-db`, commit `ea1eb94`:
@@ -145,7 +158,7 @@ Known gaps are listed under Honest limits.
 
 - **No real payments.** Tickets are issued without charging anyone. No refunds, no waiting lists.
 - **Login is Keycloak's page for now.** The plan is own login and registration pages with an httpOnly cookie session; that is not built. The frontend still uses `react-oidc-context` and keeps tokens in the browser.
-- **The frontend is the old one.** It builds, but `npm run lint` reports 2 errors and 5 warnings in code that the rebuild replaces (CI shows lint without failing on it). It has no tests.
+- **The frontend is the old one.** CI builds and lints it, but its own tests (`npm test`) are few; the browser tests cover the main flows.
 - **Email is a stub in local runs** (`MAIL_ENABLED=false`); Brevo is only used when configured.
 - **Single instance, single region.** No Redis or cache; roles are looked up in Keycloak once per request. Not built or tested for several backend servers.
 - **Audit rows are written after the request commits.** If the server dies in that moment, that audit row is lost.

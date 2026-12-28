@@ -1,7 +1,7 @@
 import { expect, Page, test } from "@playwright/test";
 import { post } from "../support/api";
 import { scalar } from "../support/db";
-import { DEMO, DEMO_PASSWORD } from "../support/env";
+import { DEMO, DEMO_PASSWORD, WEB } from "../support/env";
 import { demoToken } from "../support/keycloak";
 
 // The browser is deliberately far from India: what is typed and shown is India time wherever the organizer sits.
@@ -15,7 +15,7 @@ async function login(page: Page) {
   await page.locator("#username").fill(DEMO.users.organizer.email);
   await page.locator("#password").fill(DEMO_PASSWORD());
   await page.locator("#kc-login").click();
-  await page.waitForURL(/localhost:3000/);
+  await page.waitForURL(`${WEB}/**`);
 }
 
 const event = (name: string) => ({

@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "description": "End-to-end tests against the real docker compose stack (PostgreSQL, Keycloak, backend, frontend)",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

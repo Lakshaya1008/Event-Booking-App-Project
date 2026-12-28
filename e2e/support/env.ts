@@ -1,7 +1,9 @@
 import path from "node:path";
 
-export const API = "http://localhost:8081";
-export const KEYCLOAK = "http://localhost:9090";
+// The compose stack's addresses, unless the environment names another stack.
+export const WEB = process.env.E2E_WEB_URL || "http://localhost:3000";
+export const API = process.env.E2E_API_URL || "http://localhost:8081";
+export const KEYCLOAK = process.env.E2E_KEYCLOAK_URL || "http://localhost:9090";
 export const REALM = "event-ticket-platform";
 export const CLIENT_ID = "event-ticket-platform-app";
 export const REPO_ROOT = path.resolve(__dirname, "..", "..");
