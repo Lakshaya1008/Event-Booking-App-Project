@@ -31,6 +31,19 @@ class AuditLogActorTypeTest {
     }
 
     @Test
+    @DisplayName("a scheduled job is recorded as one although it has a run id")
+    void jobWithRunId() {
+        MDC.put(RequestIds.LOG_KEY, "run1");
+        MDC.put(RequestIds.JOB_KEY, "invite-expiry");
+        try {
+            assertThat(actorType()).isEqualTo("SYSTEM_JOB");
+        } finally {
+            MDC.remove(RequestIds.LOG_KEY);
+            MDC.remove(RequestIds.JOB_KEY);
+        }
+    }
+
+    @Test
     @DisplayName("work with no request behind it is a background job")
     void noRequest() {
         assertThat(actorType()).isEqualTo("SYSTEM_JOB");
