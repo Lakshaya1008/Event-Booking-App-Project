@@ -56,6 +56,7 @@ const UNCONFIRMED_SCAN =
 const saves = new WeakMap<Response, string>();
 
 // a server that never answers would otherwise leave the page waiting for good
+// shortcut: one limit for every call, downloads included; give downloads their own if reports grow large
 const TIMEOUT_MS = 30_000;
 
 async function request(
