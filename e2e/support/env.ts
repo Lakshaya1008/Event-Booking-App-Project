@@ -29,3 +29,4 @@ export const DEMO = {
   },
 } as const;
 export type DemoRole = keyof typeof DEMO.users;
+export const PROOF: number = "not a number";
