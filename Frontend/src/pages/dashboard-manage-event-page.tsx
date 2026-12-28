@@ -33,6 +33,7 @@ import {
   CreateTicketTypeRequest,
   EventDetails,
   EventStatusEnum,
+  TicketTypeResponse,
   UpdateEventRequest,
   UpdateTicketTypeRequest,
 } from "@/domain/domain";
@@ -125,8 +126,18 @@ interface TicketTypeData {
   name: string;
   price: number;
   totalAvailable?: number;
-  description: string;
+  description?: string;
 }
+
+const toTicketTypeData = (
+  ticketType: Omit<TicketTypeResponse, "createdAt" | "updatedAt">,
+): TicketTypeData => ({
+  id: ticketType.id,
+  name: ticketType.name,
+  price: ticketType.price,
+  totalAvailable: ticketType.totalAvailable ?? undefined,
+  description: ticketType.description ?? undefined,
+});
 
 interface EventData {
   id: string | undefined;
@@ -142,8 +153,8 @@ interface EventData {
   salesEndTime: string | undefined;
   ticketTypes: TicketTypeData[];
   status: EventStatusEnum;
-  createdAt: Date | undefined;
-  updatedAt: Date | undefined;
+  createdAt: string | undefined;
+  updatedAt: string | undefined;
 }
 
 const DashboardManageEventPage: React.FC = () => {
@@ -175,6 +186,7 @@ const DashboardManageEventPage: React.FC = () => {
   >();
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [isSavingTicketType, setIsSavingTicketType] = useState(false);
 
   const [eventDateEnabled, setEventDateEnabled] = useState(false);
   const [eventSalesDateEnabled, setEventSalesDateEnabled] = useState(false);
@@ -186,10 +198,15 @@ const DashboardManageEventPage: React.FC = () => {
     setEventData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const accessToken = user?.access_token;
+  // sign-in renews itself every few minutes: loading again then would wipe what was typed
+  const isLoaded = eventData.id === id;
   useEffect(() => {
-    if (isEditMode && !isLoading && user?.access_token) {
+    if (isEditMode && !isLoading && accessToken && !isLoaded) {
+      let isOutdated = false;
       const fetchEvent = async () => {
-        const event: EventDetails = await getEvent(user.access_token, id);
+        const event: EventDetails = await getEvent(accessToken, id);
+        if (isOutdated) return;
         setEventData({
           id: event.id,
           name: event.name,
@@ -211,13 +228,7 @@ const DashboardManageEventPage: React.FC = () => {
             ? indiaTimeOfDay(event.salesEnd)
             : undefined,
           status: event.status,
-          ticketTypes: event.ticketTypes.map((ticket) => ({
-            id: ticket.id,
-            name: ticket.name,
-            description: ticket.description,
-            price: ticket.price,
-            totalAvailable: ticket.totalAvailable,
-          })),
+          ticketTypes: event.ticketTypes.map(toTicketTypeData),
           createdAt: event.createdAt,
           updatedAt: event.updatedAt,
         });
@@ -225,8 +236,11 @@ const DashboardManageEventPage: React.FC = () => {
         setEventSalesDateEnabled(!!(event.salesStart || event.salesEnd));
       };
       fetchEvent();
+      return () => {
+        isOutdated = true;
+      };
     }
-  }, [id, user, isEditMode, isLoading]);
+  }, [id, accessToken, isEditMode, isLoading, isLoaded]);
 
   const handleEventUpdateSubmit = async (accessToken: string, id: string) => {
     const ticketTypes: UpdateTicketTypeRequest[] = eventData.ticketTypes.map(
@@ -246,20 +260,20 @@ const DashboardManageEventPage: React.FC = () => {
       name: eventData.name,
       start:
         eventData.startDate && eventData.startTime
-          ? fromIndiaClock(eventData.startDate, eventData.startTime)
+          ? fromIndiaClock(eventData.startDate, eventData.startTime).toISOString()
           : undefined,
       end:
         eventData.endDate && eventData.endTime
-          ? fromIndiaClock(eventData.endDate, eventData.endTime)
+          ? fromIndiaClock(eventData.endDate, eventData.endTime).toISOString()
           : undefined,
       venue: eventData.venueDetails,
       salesStart:
         eventData.salesStartDate && eventData.salesStartTime
-          ? fromIndiaClock(eventData.salesStartDate, eventData.salesStartTime)
+          ? fromIndiaClock(eventData.salesStartDate, eventData.salesStartTime).toISOString()
           : undefined,
       salesEnd:
         eventData.salesEndDate && eventData.salesEndTime
-          ? fromIndiaClock(eventData.salesEndDate, eventData.salesEndTime)
+          ? fromIndiaClock(eventData.salesEndDate, eventData.salesEndTime).toISOString()
           : undefined,
       status: eventData.status,
       ticketTypes: ticketTypes,
@@ -295,22 +309,21 @@ const DashboardManageEventPage: React.FC = () => {
       name: eventData.name,
       start:
         eventData.startDate && eventData.startTime
-          ? fromIndiaClock(eventData.startDate, eventData.startTime)
+          ? fromIndiaClock(eventData.startDate, eventData.startTime).toISOString()
           : undefined,
       end:
         eventData.endDate && eventData.endTime
-          ? fromIndiaClock(eventData.endDate, eventData.endTime)
+          ? fromIndiaClock(eventData.endDate, eventData.endTime).toISOString()
           : undefined,
       venue: eventData.venueDetails,
       salesStart:
         eventData.salesStartDate && eventData.salesStartTime
-          ? fromIndiaClock(eventData.salesStartDate, eventData.salesStartTime)
+          ? fromIndiaClock(eventData.salesStartDate, eventData.salesStartTime).toISOString()
           : undefined,
       salesEnd:
         eventData.salesEndDate && eventData.salesEndTime
-          ? fromIndiaClock(eventData.salesEndDate, eventData.salesEndTime)
+          ? fromIndiaClock(eventData.salesEndDate, eventData.salesEndTime).toISOString()
           : undefined,
-      status: eventData.status,
       ticketTypes: ticketTypes,
     };
 
@@ -366,47 +379,46 @@ const DashboardManageEventPage: React.FC = () => {
 
     // If editing an existing event, persist via Ticket Type APIs
     if (isEditMode && eventData.id && !isLoading && user?.access_token) {
+      const details = {
+        name: currentTicketType.name,
+        price: currentTicketType.price,
+        description: currentTicketType.description,
+        totalAvailable: currentTicketType.totalAvailable,
+      };
       try {
         setError(undefined);
+        setIsSavingTicketType(true);
         if (!currentTicketType.id || isTempId(currentTicketType.id)) {
-          await createTicketType(user.access_token, eventData.id, {
-            name: currentTicketType.name,
-            price: currentTicketType.price,
-            description: currentTicketType.description,
-            totalAvailable: currentTicketType.totalAvailable,
-          });
-        } else {
-          await updateTicketType(
-            user.access_token,
-            eventData.id,
-            currentTicketType.id,
-            {
-              id: currentTicketType.id,
-              name: currentTicketType.name,
-              price: currentTicketType.price,
-              description: currentTicketType.description,
-              totalAvailable: currentTicketType.totalAvailable,
-            },
+          const created = toTicketTypeData(
+            await createTicketType(user.access_token, eventData.id, details),
           );
+          setEventData((prev) => ({
+            ...prev,
+            ticketTypes: [...prev.ticketTypes, created],
+          }));
+        } else {
+          const updated = toTicketTypeData(
+            await updateTicketType(
+              user.access_token,
+              eventData.id,
+              currentTicketType.id,
+              { id: currentTicketType.id, ...details },
+            ),
+          );
+          setEventData((prev) => ({
+            ...prev,
+            ticketTypes: prev.ticketTypes.map((t) =>
+              t.id === updated.id ? updated : t,
+            ),
+          }));
         }
-
-        // Refresh event details to reflect server state
-        const refreshed: EventDetails = await getEvent(user.access_token, eventData.id);
-        updateField(
-          "ticketTypes",
-          refreshed.ticketTypes.map((t) => ({
-            id: t.id,
-            name: t.name,
-            price: t.price,
-            totalAvailable: t.totalAvailable,
-            description: t.description,
-          })),
-        );
         setDialogOpen(false);
       } catch (err) {
         if (err instanceof Error) setError(err.message);
         else if (typeof err === "string") setError(err);
         else setError("An unknown error occurred");
+      } finally {
+        setIsSavingTicketType(false);
       }
       return;
     }
@@ -438,18 +450,10 @@ const DashboardManageEventPage: React.FC = () => {
       try {
         setError(undefined);
         await deleteTicketType(user.access_token, eventData.id, id);
-        // Refresh after deletion
-        const refreshed: EventDetails = await getEvent(user.access_token, eventData.id);
-        updateField(
-          "ticketTypes",
-          refreshed.ticketTypes.map((t) => ({
-            id: t.id,
-            name: t.name,
-            price: t.price,
-            totalAvailable: t.totalAvailable,
-            description: t.description,
-          })),
-        );
+        setEventData((prev) => ({
+          ...prev,
+          ticketTypes: prev.ticketTypes.filter((t) => t.id !== id),
+        }));
       } catch (err) {
         if (err instanceof Error) setError(err.message);
         else if (typeof err === "string") setError(err);
@@ -719,7 +723,7 @@ const DashboardManageEventPage: React.FC = () => {
                       <Input
                         id="ticket-type-total-available"
                         type="number"
-                        value={currentTicketType?.totalAvailable}
+                        value={currentTicketType?.totalAvailable ?? ""}
                         onChange={(e) =>
                           setCurrentTicketType(
                             currentTicketType
@@ -743,7 +747,7 @@ const DashboardManageEventPage: React.FC = () => {
                     <Textarea
                       id="ticket-type-description"
                       className="bg-background border-border"
-                      value={currentTicketType?.description}
+                      value={currentTicketType?.description ?? ""}
                       onChange={(e) =>
                         setCurrentTicketType(
                           currentTicketType
@@ -758,7 +762,7 @@ const DashboardManageEventPage: React.FC = () => {
                   </div>
                   <DialogFooter>
                     <Button
-                      
+                      disabled={isSavingTicketType}
                       onClick={handleSaveTicketType}
                     >
                       Save
