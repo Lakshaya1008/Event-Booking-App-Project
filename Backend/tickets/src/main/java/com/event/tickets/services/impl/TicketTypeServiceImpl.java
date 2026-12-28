@@ -143,10 +143,12 @@ public class TicketTypeServiceImpl implements TicketTypeService {
             throw new InvalidBusinessStateException(
                     String.format("Sales have not started yet. Sales open at %s.", IndiaTime.format(event.getSalesStart())));
         }
-        if (event.getSalesEnd() != null && now.isAfter(event.getSalesEnd())) {
+        Instant closesAt = event.salesCloseAt();
+        if (closesAt == null || !now.isBefore(closesAt)) {
             auditPurchaseFailure(userId, event, "SALES_CLOSED", clientIp, userAgent);
-            throw new InvalidBusinessStateException(
-                    String.format("Sales have closed. Sales ended at %s.", IndiaTime.format(event.getSalesEnd())));
+            throw new InvalidBusinessStateException(closesAt == null
+                    ? "Sales have closed. This event has no date."
+                    : String.format("Sales have closed. Sales ended at %s.", IndiaTime.format(closesAt)));
         }
 
         // Per-type capacity check (COUNT query — no entity loading)

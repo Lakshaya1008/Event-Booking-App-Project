@@ -2,6 +2,7 @@ package com.event.tickets.integration;
 
 import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import com.event.tickets.domain.entities.ApprovalStatus;
@@ -67,6 +68,8 @@ class ConcurrencyPostgresTest extends PostgresIntegrationTest {
     @Autowired private QrCodeService qrCodeService;
     @Autowired private com.event.tickets.repositories.AuditLogRepository auditLogRepository;
     @Autowired private com.event.tickets.services.AuditLogService auditLogService;
+
+    @Autowired private com.event.tickets.mappers.EventMapper eventMapper;
 
     @MockitoBean private KeycloakAdminService keycloakAdminService;
     @MockitoBean private EmailService emailService;
@@ -170,6 +173,53 @@ class ConcurrencyPostgresTest extends PostgresIntegrationTest {
 
     private static List<String> unexpected(List<String> outcomes) {
         return outcomes.stream().filter(o -> o.startsWith("UNEXPECTED")).toList();
+    }
+
+    // ── sales closing ─────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("no sales end, event already started: sales are closed and nothing is sold")
+    void noSalesEndClosesAtEventStart() {
+        Event event = publishedEvent(10);
+        event.setStart(Instant.now().minus(Duration.ofHours(1)));
+        assertSalesClosed(eventRepository.save(event));
+    }
+
+    @Test
+    @DisplayName("no sales end and no start: there is no closing time, so nothing is sold")
+    void noDatesAtAllSellsNothing() {
+        Event event = publishedEvent(10);
+        event.setStart(null);
+        event.setEnd(null);
+        assertSalesClosed(eventRepository.save(event));
+    }
+
+    @Test
+    @DisplayName("no sales end, event still ahead: tickets are sold")
+    void noSalesEndStaysOpenBeforeStart() {
+        Event event = publishedEvent(10);
+        TicketType type = ticketType(event, "General", 10);
+
+        assertThat(ticketTypeService.purchaseTickets(saveUser("buyer").getId(), event.getId(), type.getId(), 1))
+                .hasSize(1);
+        assertThat(salesOpen(event)).isTrue();
+    }
+
+    private void assertSalesClosed(Event event) {
+        TicketType type = ticketType(event, "General", 10);
+        User buyer = saveUser("buyer");
+
+        assertThatThrownBy(() -> ticketTypeService.purchaseTickets(buyer.getId(), event.getId(), type.getId(), 1))
+                .isInstanceOf(InvalidBusinessStateException.class)
+                .hasMessageContaining("Sales have closed");
+        assertThat(ticketRepository.countByTicketTypeIdAndPurchaserId(type.getId(), buyer.getId())).isZero();
+        assertThat(salesOpen(event)).isFalse();
+    }
+
+    private boolean salesOpen(Event event) {
+        var dto = new com.event.tickets.domain.dtos.ListPublishedEventResponseDto();
+        eventMapper.computeSalesOpenForList(event, dto);
+        return dto.isSalesOpen();
     }
 
     // ── purchases ─────────────────────────────────────────────────────────────

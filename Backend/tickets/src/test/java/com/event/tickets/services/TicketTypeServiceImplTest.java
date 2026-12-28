@@ -84,6 +84,7 @@ class TicketTypeServiceImplTest {
         event.setId(eventId);
         event.setName("Summer Fest");
         event.setStatus(EventStatusEnum.PUBLISHED);
+        event.setStart(Instant.now().plus(Duration.ofDays(10)));
         event.setMaxCapacity(null);
 
         ticketType = new TicketType();
