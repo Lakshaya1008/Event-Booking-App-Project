@@ -33,7 +33,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build backend and frontend images
         run: |
-          printf 'DB_PASSWORD=ci\nDB_APP_PASSWORD=ci-app\nKEYCLOAK_ADMIN_PASSWORD=ci\nDEMO_PASSWORD=ci\nBACKEND_CLIENT_SECRET=ci\n' > .env
+          # Compose needs every value set, even to build.
+          for name in $(grep -oE '^[A-Z_]+' .env.example); do echo "$name=$(openssl rand -hex 16)"; done > .env
           docker compose build backend frontend
       # Fails only on problems that already have a fix. always(): list both images' problems in one run.
       - name: Scan backend image
