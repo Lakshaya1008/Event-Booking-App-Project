@@ -178,7 +178,7 @@ test("sign in again can be pressed while a pop-up window is open", async ({ page
   await page.getByRole("button", { name: "Add Ticket Type" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByPlaceholder(/General Admission/).fill("Early bird");
-  await page.evaluate(() => window.dispatchEvent(new Event("session-ended")));
+  await refuse(page, await currentToken(page));
   // by text: the pop-up hides the rest of the page from role queries, though a mouse still reaches it
   await page.locator("button", { hasText: "Sign in again" }).click({ timeout: 3000 });
   await expect(page.getByText("Couldn't reach sign-in.")).toBeVisible();
@@ -193,7 +193,7 @@ test("a save answered by some other web page is not a success", async ({ page })
   );
   await createForm(page);
   await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page.getByText("We're having trouble right now.")).toBeVisible();
+  await expect(page.getByText(unconfirmed)).toBeVisible();
   await expect(page).toHaveURL(/\/create$/);
 });
 
@@ -210,3 +210,40 @@ test("the offline banner does not cover the end of the page", async ({ page, con
   const last = (await next.boundingBox())!;
   expect(last.y + last.height).toBeLessThanOrEqual((await banner.boundingBox())!.y);
 });
+
+const unconfirmed = "We couldn't confirm that this went through.";
+
+const currentToken = (page: Page) =>
+  page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"))!;
+    return JSON.parse(sessionStorage.getItem(key)!).access_token as string;
+  });
+
+const refuse = (page: Page, token: string) =>
+  page.evaluate((detail) => window.dispatchEvent(new CustomEvent("session-ended", { detail })), token);
+
+test("a refusal of an older token does not say the session ended", async ({ page }) => {
+  await login(page, "attendee");
+  await page.goto("/dashboard/tickets");
+  await expect(page.getByText(/Page \d+ of \d+/)).toBeVisible();
+  const notice = page.getByRole("button", { name: "Sign in again" });
+  await refuse(page, "a-token-since-renewed");
+  await page.waitForTimeout(300);
+  await expect(notice).toHaveCount(0);
+  await refuse(page, await currentToken(page));
+  await expect(notice).toBeVisible();
+});
+
+for (const [name, reply] of [
+  ["the connection drops", (route: Route) => route.abort()],
+  ["a proxy gives up", (route: Route) => route.fulfill({ status: 502, contentType: "text/html", body: "bad gateway" })],
+  ["the reply is cut off", (route: Route) => route.fulfill({ status: 201, contentType: "application/json", body: "[{" })],
+] as const) {
+  test(`a purchase whose reply is lost because ${name} does not invite a blind retry`, async ({ page }) => {
+    await login(page, "attendee");
+    await page.route("**/api/v1/events/*/ticket-types/**", reply);
+    await page.goto("/events/e1/purchase/t1");
+    await page.getByRole("button", { name: /^Purchase \d/ }).click();
+    await expect(page.getByText(unconfirmed)).toBeVisible();
+  });
+}

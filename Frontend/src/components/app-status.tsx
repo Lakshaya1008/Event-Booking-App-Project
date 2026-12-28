@@ -25,10 +25,12 @@ const AppStatus = ({ children }: { children: ReactNode }) => {
   const [unreachable, setUnreachable] = useState(false);
 
   useEffect(() => {
-    const end = () => setRefusedToken(token);
+    // the token that was refused, which may not be the current one any more
+    const end = (event: Event) =>
+      setRefusedToken((event as CustomEvent<string>).detail);
     window.addEventListener(SESSION_ENDED, end);
     return () => window.removeEventListener(SESSION_ENDED, end);
-  }, [token]);
+  }, []);
 
   const signInAgain = async () => {
     setUnreachable(false);

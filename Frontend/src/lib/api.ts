@@ -48,6 +48,11 @@ function extractErrorMessage(body: ErrorResponse): string {
 const UNAVAILABLE =
   "We're having trouble right now. Try again in a few minutes.";
 
+// a save whose reply was lost may have happened: trying again blind could buy or create it twice
+const UNCONFIRMED =
+  "We couldn't confirm that this went through. Check My Tickets or your list before trying again.";
+const saves = new WeakSet<Response>();
+
 async function request(
   path: string,
   {
@@ -68,10 +73,13 @@ async function request(
     });
   } catch {
     throw new ApiError(
-      "Couldn't reach the server. Check your connection and try again.",
+      method === "GET"
+        ? "Couldn't reach the server. Check your connection and try again."
+        : UNCONFIRMED,
       0,
     );
   }
+  if (method !== "GET") saves.add(response);
   // a Wi-Fi sign-in page or a proxy can answer 200 for the server; a save must not look done
   if (
     response.ok &&
@@ -79,13 +87,17 @@ async function request(
   )
     return response;
 
-  if (response.status === 401) window.dispatchEvent(new Event(SESSION_ENDED));
+  if (response.status === 401)
+    window.dispatchEvent(new CustomEvent(SESSION_ENDED, { detail: token }));
   // a proxy or a crashed server can answer with HTML instead of the error shape
   const error: unknown = await response.json().catch(() => undefined);
   if (isErrorResponse(error)) {
     throw new ApiError(extractErrorMessage(error), response.status, error.code);
   }
-  throw new ApiError(UNAVAILABLE, response.status);
+  // below 500 the server turned it down, so nothing was saved
+  const unknown =
+    saves.has(response) && (response.ok || response.status >= 500);
+  throw new ApiError(unknown ? UNCONFIRMED : UNAVAILABLE, response.status);
 }
 
 // a reply can claim success and still be cut off, or be a proxy's own page
@@ -95,7 +107,10 @@ async function read<T>(
 ): Promise<T> {
   const response = await reply;
   return body(response).catch(() => {
-    throw new ApiError(UNAVAILABLE, response.status);
+    throw new ApiError(
+      saves.has(response) ? UNCONFIRMED : UNAVAILABLE,
+      response.status,
+    );
   });
 }
 
