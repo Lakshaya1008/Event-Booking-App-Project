@@ -472,15 +472,15 @@ public class EventServiceImpl implements EventService {
         return report;
     }
 
-    // ── SCHEDULED: auto-complete past events ──────────────────────────────────
+    // ── Auto-complete past events (run by ScheduledJobs) ──────────────────────
 
-    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3_600_000)
+    @Override
     @Transactional
-    public void autoCompleteExpiredEvents() {
+    public int autoCompleteExpiredEvents() {
         List<Event> toComplete = eventRepository
                 .findByStatusAndEndBefore(EventStatusEnum.PUBLISHED, Instant.now());
 
-        if (toComplete.isEmpty()) return;
+        if (toComplete.isEmpty()) return 0;
 
         log.info("Auto-completing {} past events", toComplete.size());
         for (Event event : toComplete) {
@@ -493,6 +493,7 @@ public class EventServiceImpl implements EventService {
                     "autoCompleted=true,eventEnd=" + event.getEnd());
             log.info("Event '{}' auto-completed (end was {})", event.getId(), event.getEnd());
         }
+        return toComplete.size();
     }
 
     // ── PRIVATE HELPERS ───────────────────────────────────────────────────────

@@ -8,6 +8,8 @@ public final class RequestIds {
 
     public static final String HEADER = "X-Request-Id";
     public static final String LOG_KEY = "requestId";
+    /** Set only while a scheduled job runs, to its name; its run id is then the request id. */
+    public static final String JOB_KEY = "job";
 
     private RequestIds() {
     }

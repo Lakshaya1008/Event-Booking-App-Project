@@ -30,4 +30,7 @@ public interface EventService {
   // Sales dashboard operations
   Map<String, Object> getSalesDashboard(UUID organizerId, UUID eventId);
   Map<String, Object> getAttendeesReport(UUID organizerId, UUID eventId);
+
+  /** Marks published events whose end has passed as completed, and returns how many. */
+  int autoCompleteExpiredEvents();
 }

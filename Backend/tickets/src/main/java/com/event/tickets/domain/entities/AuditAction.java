@@ -40,6 +40,9 @@ public enum AuditAction {
     EVENT_DELETED("BUSINESS"),
     EVENT_CANCELLED("BUSINESS"),
 
+    // Scheduled jobs
+    JOB_CLEANUP_RUN("BUSINESS"),
+
     // Ticket Operations
     TICKET_VALIDATED("ACCESS"),
     TICKET_PURCHASED("MONEY"),
