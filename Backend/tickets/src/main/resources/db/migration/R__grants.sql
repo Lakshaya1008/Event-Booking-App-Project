@@ -22,6 +22,14 @@ BEGIN
         ('user_staffing_events', 'SELECT, INSERT, UPDATE, DELETE'),
         ('audit_exports', 'SELECT, INSERT, UPDATE, DELETE'),
         ('audit_failure_bursts', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('email_outbox', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('email_suppressions', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('rate_limit_buckets', 'SELECT, INSERT, UPDATE, DELETE'),
+        ('job_runs', 'SELECT, INSERT, UPDATE, DELETE'),
+        -- rows of these are never deleted; platform_controls has its one row from V17
+        ('shedlock', 'SELECT, INSERT, UPDATE'),
+        ('integration_cursors', 'SELECT, INSERT, UPDATE'),
+        ('platform_controls', 'SELECT, UPDATE'),
         -- the audit log is add and read only
         ('audit_log', 'SELECT, INSERT'),
         ('audit_security_meta', 'SELECT, INSERT'),
