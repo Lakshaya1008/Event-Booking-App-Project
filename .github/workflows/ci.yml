@@ -41,14 +41,17 @@ jobs:
           TEST_PG_URL: jdbc:postgresql://127.0.0.1:5544/postgres
         run: mvn -B verify
 
-      # A report means the analysis ran, so its findings are real. No report means the plugin could not
-      # be downloaded: retry once, then only warn.
+      # Only a plugin that cannot be downloaded is forgiven (one retry, then a warning).
+      # Once it is there, every failure of the check fails the job.
       - name: SpotBugs
         run: |
-          rm -f target/spotbugsXml.xml
+          plugin=com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0
           for try in 1 2; do
-            mvn -B compile com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:check -Dspotbugs.excludeFilterFile=spotbugs-exclude.xml && exit 0
-            if [ -f target/spotbugsXml.xml ]; then exit 1; fi
+            # -U: without it Maven does not retry a download it has already seen fail.
+            if mvn -B -U $plugin:help; then
+              mvn -B compile $plugin:check -Dspotbugs.excludeFilterFile=spotbugs-exclude.xml
+              exit
+            fi
           done
           echo "::warning::SpotBugs did not run, so this change was not checked for likely bugs"
 
