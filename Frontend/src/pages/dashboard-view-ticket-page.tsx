@@ -3,7 +3,7 @@ import { getTicket, getTicketQr } from "@/lib/api";
 import { format } from "date-fns";
 import { toIndiaClock } from "@/lib/time";
 import { Calendar, MapPin, Tag, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { useParams } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,15 @@ const DashboardViewTicketPage: React.FC = () => {
   const [isTicketLoading, setIsTicketLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
   const [qrError, setQrError] = useState<string | undefined>();
+
+  // set once the page is left, so a late QR reply is dropped
+  const isGone = useRef(false);
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+    };
+  }, []);
 
   const { id } = useParams();
   const { isLoading, user } = useAuth();
@@ -43,12 +52,8 @@ const DashboardViewTicketPage: React.FC = () => {
       setIsQrCodeLoading(true);
       setQrError(undefined);
       
-      // Clean up previous QR code URL
-      if (qrCodeUrl) {
-        URL.revokeObjectURL(qrCodeUrl);
-      }
-
       const qrBlob = await getTicketQr(accessToken, ticketId);
+      if (isGone.current) return;
       const newQrUrl = URL.createObjectURL(qrBlob);
       setQrCodeUrl(newQrUrl);
     } catch (err) {
@@ -75,14 +80,13 @@ const DashboardViewTicketPage: React.FC = () => {
     };
 
     fetchData();
-
-    // Cleanup function
-    return () => {
-      if (qrCodeUrl) {
-        URL.revokeObjectURL(qrCodeUrl);
-      }
-    };
   }, [user?.access_token, isLoading, id]);
+
+  // frees the old image when a new one replaces it, and the last one on leaving the page
+  useEffect(() => {
+    if (!qrCodeUrl) return;
+    return () => URL.revokeObjectURL(qrCodeUrl);
+  }, [qrCodeUrl]);
 
   const handleRefreshQr = async () => {
     if (!user?.access_token || !id) return;
@@ -151,9 +155,13 @@ const DashboardViewTicketPage: React.FC = () => {
             <div className="flex items-center justify-center gap-2 text-muted-foreground">
               <Calendar className="w-4 text-muted-foreground" />
               <div className="text-center text-sm">
-                {format(toIndiaClock(ticket.eventStart), "PPP 'at' p")}
-                <br />
-                to {format(toIndiaClock(ticket.eventEnd), "PPP 'at' p")}
+                {ticket.eventStart ? format(toIndiaClock(ticket.eventStart), "PPP 'at' p") : "Date TBD"}
+                {ticket.eventEnd && (
+                  <>
+                    <br />
+                    to {format(toIndiaClock(ticket.eventEnd), "PPP 'at' p")}
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -218,10 +226,12 @@ const DashboardViewTicketPage: React.FC = () => {
               <Tag className="w-5 text-muted-foreground" />
               <div>
                 <p className="font-semibold">Ticket Type</p>
+                <p data-testid="ticket-type-name">{ticket.ticketTypeName}</p>
                 <p className="text-muted-foreground text-sm">{ticket.description}</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            {/* lines up with the text of the row above, past its icon */}
+            <div className="pl-7">
               <div>
                 <p className="font-semibold">Price Paid</p>
                 <p className="text-muted-foreground text-sm">₹{(ticket.pricePaid ?? ticket.price).toFixed(2)}</p>

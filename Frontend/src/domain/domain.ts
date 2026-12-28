@@ -182,10 +182,11 @@ export interface TicketDetails {
   price: number;
   pricePaid?: number;
   description: string;
+  ticketTypeName: string;
   eventName: string;
   eventVenue: string;
-  eventStart: Date;
-  eventEnd: Date;
+  eventStart?: Date;
+  eventEnd?: Date;
 }
 
 export enum TicketValidationMethod {
