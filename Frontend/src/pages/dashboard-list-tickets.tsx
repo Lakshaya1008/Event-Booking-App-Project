@@ -1,12 +1,12 @@
 import NavBar from "@/components/nav-bar";
 import { SimplePagination } from "@/components/simple-pagination";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import LoadError from "@/components/load-error";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { SpringBootPagination, TicketSummary } from "@/domain/domain";
 import { listTickets } from "@/lib/api";
 import { toIndiaClock } from "@/lib/time";
 import { format } from "date-fns";
-import { AlertCircle, Tag, Ticket } from "lucide-react";
+import { Tag, Ticket } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { Link } from "react-router";
@@ -22,6 +22,7 @@ const DashboardListTickets: React.FC = () => {
   const [size] = useState(8);
   const [sort] = useState<string | undefined>("createdAt,desc");
   const [isFetching, setIsFetching] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (isLoading || !user?.access_token) {
@@ -31,6 +32,7 @@ const DashboardListTickets: React.FC = () => {
     const doUseEffect = async () => {
       try {
         setIsFetching(true);
+        setError(undefined);
         setTickets(await listTickets(user.access_token, page, size, sort));
       } catch (err) {
         if (err instanceof Error) {
@@ -46,17 +48,13 @@ const DashboardListTickets: React.FC = () => {
     };
 
     doUseEffect();
-  }, [isLoading, user?.access_token, page, size, sort]);
+  }, [isLoading, user?.access_token, page, size, sort, attempt]);
 
   if (error) {
     return (
       <div className="bg-background min-h-screen text-foreground">
         <NavBar />
-        <Alert variant="destructive" className="bg-card border-destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <LoadError message={error} onRetry={() => setAttempt((n) => n + 1)} />
       </div>
     );
   }

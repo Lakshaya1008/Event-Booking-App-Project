@@ -23,6 +23,7 @@ public interface TicketMapper {
     @Mapping(target = "originalPrice", source = "ticket.originalPrice") // L-25 FIX
     @Mapping(target = "discountApplied", source = "ticket.discountApplied") // L-25 FIX
     @Mapping(target = "description", source = "ticket.ticketType.description")
+    @Mapping(target = "ticketTypeName", source = "ticket.ticketType.name")
     @Mapping(target = "eventName", source = "ticket.ticketType.event.name")
     @Mapping(target = "eventVenue", source = "ticket.ticketType.event.venue")
     @Mapping(target = "eventStart", source = "ticket.ticketType.event.start")

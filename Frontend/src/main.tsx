@@ -21,6 +21,7 @@ import DashboardValidationsByEventPage from "./pages/dashboard-validations-by-ev
 import DashboardValidationsByTicketPage from "./pages/dashboard-validations-by-ticket-page.tsx";
 import { AuthProvider } from "react-oidc-context";
 import { ErrorBoundary } from "./components/error-boundary";
+import AppStatus from "./components/app-status.tsx";
 
 const router = createBrowserRouter([
   {
@@ -153,7 +154,9 @@ root.render(
         response_type="code"
         scope="openid profile email"
       >
-        <RouterProvider router={router} />
+        <AppStatus>
+          <RouterProvider router={router} />
+        </AppStatus>
       </AuthProvider>
     </ErrorBoundary>
   </StrictMode>
