@@ -40,6 +40,17 @@ test("an ended session says so and returns to the same page", async ({ page }) =
   await expect(page).toHaveURL(/\/dashboard\/tickets$/);
 });
 
+test("an account that is not set up is told why, not that the session ended", async ({ page }) => {
+  await login(page, "attendee");
+  const message = "Your account isn't set up here yet. Contact support.";
+  await page.route("**/api/v1/tickets?**", (route) =>
+    route.fulfill({ status: 401, json: { code: "ACCOUNT_NOT_SET_UP", message } }),
+  );
+  await page.goto("/dashboard/tickets");
+  await expect(page.getByText(message)).toBeVisible();
+  await expect(page.getByText("Your session ended.")).toHaveCount(0);
+});
+
 test("losing the connection shows an offline banner", async ({ page, context }) => {
   await login(page, "attendee");
   await page.goto("/dashboard/tickets");
