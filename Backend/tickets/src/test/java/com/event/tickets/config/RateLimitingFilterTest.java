@@ -12,7 +12,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 @DisplayName("RateLimitingFilter")
 class RateLimitingFilterTest {
 
-    private final RateLimitingFilter filter = new RateLimitingFilter();
+    private final RateLimitingFilter filter = new RateLimitingFilter(Mockito.mock(SharedRateLimits.class));
 
     private int call(String remoteAddr, String forwardedFor, String path) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);

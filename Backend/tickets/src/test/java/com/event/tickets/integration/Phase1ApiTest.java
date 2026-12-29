@@ -68,6 +68,8 @@ class Phase1ApiTest {
 
     @MockitoBean private KeycloakAdminService keycloak;
     @MockitoBean private EmailService emailService;
+    // counted in PostgreSQL, which this H2 test has not got (RateLimitPostgresTest covers it)
+    @MockitoBean private com.event.tickets.config.SharedRateLimits sharedRateLimits;
 
     private User organizer;
     private User buyer;

@@ -29,6 +29,10 @@ class LocalStackHardeningTest {
                 "add_header Permissions-Policy \"camera=(self), microphone=(), geolocation=()\" always;");
         // "always" keeps the policy on error pages too
         assertThat(nginx).containsPattern("add_header Content-Security-Policy \"[^\"]+\" always;");
+        assertThat(nginx).contains(
+                "limit_req_zone $binary_remote_addr zone=api_per_ip:10m rate=300r/m;",
+                "limit_req zone=api_per_ip burst=299 nodelay;",
+                "limit_req_status 429;");
         // the cached files have their own add_header, which would otherwise drop all the headers above
         assertThat(nginx).containsPattern("location /assets/ \\{[^}]*add_header_inherit merge;");
         assertThat(nginx).doesNotContain("'unsafe-eval'", "script-src 'self' 'unsafe-inline'");
