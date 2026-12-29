@@ -73,12 +73,13 @@ public class AuthController {
   @PostMapping("/claim-account")
   public ResponseEntity<RegisterResponseDto> claimAccount(
       @AuthenticationPrincipal Jwt jwt, Authentication authentication) {
-    if (jwt == null || jwt.getSubject() == null) {
+    String subject = jwt == null ? null : jwt.getSubject();
+    if (subject == null) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     }
     UUID userId;
     try {
-      userId = UUID.fromString(jwt.getSubject());
+      userId = UUID.fromString(subject);
     } catch (IllegalArgumentException e) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     }

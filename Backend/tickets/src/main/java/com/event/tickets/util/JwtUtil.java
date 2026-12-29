@@ -8,7 +8,11 @@ public final class JwtUtil {
   }
 
   public static UUID parseUserId(Jwt jwt) {
-    return UUID.fromString(jwt.getSubject());
+    String subject = jwt.getSubject();
+    if (subject == null) {
+      throw new IllegalArgumentException("The token has no subject");
+    }
+    return UUID.fromString(subject);
   }
 
 }

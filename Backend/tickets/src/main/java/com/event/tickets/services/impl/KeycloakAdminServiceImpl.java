@@ -613,8 +613,7 @@ public class KeycloakAdminServiceImpl implements KeycloakAdminService {
      */
     private User getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null && authentication.getPrincipal() instanceof Jwt) {
-            Jwt jwt = (Jwt) authentication.getPrincipal();
+        if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
             String userId = jwt.getSubject();
             if (userId != null) {
                 try {

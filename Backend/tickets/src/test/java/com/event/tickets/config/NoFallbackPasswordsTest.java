@@ -22,7 +22,7 @@ class NoFallbackPasswordsTest {
     private static final List<String> FILES = List.of(
             "src/main/resources/application.properties",
             "src/main/resources/application-prod.properties",
-            "src/test/resources/application.properties",
+            "src/test/resources/config/application.properties",
             "../../docker-compose.yml");
 
     @Test

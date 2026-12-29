@@ -232,7 +232,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                     user.getId(), assignedRole, requiresApproval);
             return response;
 
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             if (keycloakUserId != null) {
                 try {
                     rollbackKeycloakUser(keycloakUserId);
