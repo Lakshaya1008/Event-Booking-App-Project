@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { WEB } from "./support/env";
 
 // One worker, files in name order: the scenarios share one real database and the last file
 // (99-rate-limit) deliberately exhausts the anonymous request allowance of this machine.
@@ -11,7 +12,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: WEB,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: {

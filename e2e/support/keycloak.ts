@@ -1,6 +1,6 @@
 import { APIRequestContext, request as newContext } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
-import { CLIENT_ID, DEMO, DEMO_PASSWORD, DemoRole, KEYCLOAK, KEYCLOAK_ADMIN_PASSWORD, REALM } from "./env";
+import { CLIENT_ID, DEMO, DEMO_PASSWORD, DemoRole, KEYCLOAK, KEYCLOAK_ADMIN_PASSWORD, REALM, WEB } from "./env";
 
 /**
  * Logs in the way the website does: Keycloak's own login page, then a code exchanged with PKCE (direct password
@@ -10,7 +10,7 @@ export async function tokenFor(_request: APIRequestContext, email: string, passw
   const session = await newContext.newContext();
   try {
     const base = `${KEYCLOAK}/realms/${REALM}/protocol/openid-connect`;
-    const redirect = "http://localhost:3000/callback";
+    const redirect = `${WEB}/callback`;
     const verifier = randomBytes(32).toString("base64url");
     const page = await session.get(`${base}/auth`, {
       params: {
