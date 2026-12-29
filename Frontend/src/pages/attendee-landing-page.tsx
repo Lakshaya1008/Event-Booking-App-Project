@@ -1,6 +1,6 @@
+import NavBar from "@/components/nav-bar";
 import { useAuth } from "react-oidc-context";
 import { Button } from "../components/ui/button";
-import { useNavigate } from "react-router";
 import { Input } from "@/components/ui/input";
 import { AlertCircle, Search } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
@@ -11,7 +11,7 @@ import PublishedEventCard from "@/components/published-event-card";
 import { SimplePagination } from "@/components/simple-pagination";
 
 const AttendeeLandingPage: React.FC = () => {
-  const { isAuthenticated, isLoading, signinRedirect, signoutRedirect, user } =
+  const { isAuthenticated, isLoading, signinRedirect, user } =
     useAuth();
 
   // Auto-redirect to login if not authenticated and not loading
@@ -21,7 +21,6 @@ const AttendeeLandingPage: React.FC = () => {
     }
   }, [isLoading, isAuthenticated, signinRedirect]);
 
-  const navigate = useNavigate();
 
   const [page, setPage] = useState(0);
   const [publishedEvents, setPublishedEvents] = useState<
@@ -92,31 +91,7 @@ const AttendeeLandingPage: React.FC = () => {
 
   return (
     <div className="bg-background min-h-screen text-foreground">
-      {/* Nav */}
-      <div className="flex justify-end p-4 container mx-auto">
-        {isAuthenticated ? (
-          <div className="flex gap-4">
-            <Button
-              onClick={() => navigate("/dashboard")}
-              className="cursor-pointer"
-            >
-              Dashboard
-            </Button>
-            <Button
-              className="cursor-pointer"
-              onClick={() => signoutRedirect()}
-            >
-              Log out
-            </Button>
-          </div>
-        ) : (
-          <div className="flex gap-4">
-            <Button className="cursor-pointer" onClick={() => signinRedirect()}>
-              Log in
-            </Button>
-          </div>
-        )}
-      </div>
+      <NavBar />
       {/* Hero */}
       <div className="container mx-auto px-4 mb-8">
         <div className="on-navy bg-primary text-primary-foreground rounded-lg">

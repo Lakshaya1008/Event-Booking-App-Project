@@ -1,3 +1,4 @@
+import NavBar from "@/components/nav-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -9,12 +10,10 @@ import { getPublishedEvent } from "@/lib/api";
 import { AlertCircle, MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
 const PublishedEventsPage: React.FC = () => {
-  const { isAuthenticated, isLoading, signinRedirect, signoutRedirect } =
-    useAuth();
-  const navigate = useNavigate();
+  const { isLoading } = useAuth();
   const { id } = useParams();
   const [loadError, setError] = useState<string | undefined>();
   const error = id ? loadError : "ID must be provided!";
@@ -53,6 +52,7 @@ const PublishedEventsPage: React.FC = () => {
   if (error) {
     return (
       <div className="min-h-screen bg-background text-foreground">
+        <NavBar />
         <Alert variant="destructive" className="bg-card border-destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Error</AlertTitle>
@@ -68,31 +68,7 @@ const PublishedEventsPage: React.FC = () => {
 
   return (
     <div className="bg-background min-h-screen text-foreground">
-      {/* Nav */}
-      <div className="flex justify-end p-4 container mx-auto">
-        {isAuthenticated ? (
-          <div className="flex gap-4">
-            <Button
-              onClick={() => navigate("/dashboard")}
-              className="cursor-pointer"
-            >
-              Dashboard
-            </Button>
-            <Button
-              className="cursor-pointer"
-              onClick={() => signoutRedirect()}
-            >
-              Log out
-            </Button>
-          </div>
-        ) : (
-          <div className="flex gap-4">
-            <Button className="cursor-pointer" onClick={() => signinRedirect()}>
-              Log in
-            </Button>
-          </div>
-        )}
-      </div>
+      <NavBar />
 
       <main className="container mx-auto px-4 py-16">
         {/* Header */}
