@@ -87,7 +87,7 @@ const DashboardSalesDashboardPage: React.FC = () => {
                       <p className="font-semibold">{t.ticketTypeName}</p>
                       <p className="text-sm text-muted-foreground">₹{t.basePrice.toFixed(2)}</p>
                     </div>
-                    <div className="text-sm text-muted-foreground">Sold: {t.sold} / {t.totalAvailable} | Remaining: {t.remaining}</div>
+                    <div className="text-sm text-muted-foreground">Sold: {t.sold} / {t.totalAvailable ?? "Unlimited"} | Remaining: {t.remaining ?? "Unlimited"}</div>
                     <div className="text-sm text-muted-foreground">Revenue: ₹{t.revenueFinal.toFixed(2)}</div>
                   </div>
                 ))}

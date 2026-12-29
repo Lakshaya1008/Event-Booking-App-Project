@@ -15,6 +15,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,6 +77,11 @@ public class TicketType {
     @Version
     @Column(name = "version")
     private Long version;
+
+    // rounded like the column, so the reply to a save shows the price that was stored
+    public void setPrice(BigDecimal price) {
+        this.price = price == null ? null : price.setScale(2, RoundingMode.HALF_UP);
+    }
 
     @Override
     public boolean equals(Object o) {

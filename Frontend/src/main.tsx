@@ -20,10 +20,19 @@ import DashboardAttendeesReportPage from "./pages/dashboard-attendees-report-pag
 import DashboardValidationsByEventPage from "./pages/dashboard-validations-by-event-page.tsx";
 import DashboardValidationsByTicketPage from "./pages/dashboard-validations-by-ticket-page.tsx";
 import { AuthProvider } from "react-oidc-context";
+import { InMemoryWebStorage, WebStorageStateStore } from "oidc-client-ts";
+import NoticePage from "./components/notice-page.tsx";
 import { ErrorBoundary } from "./components/error-boundary";
 import AppStatus from "./components/app-status.tsx";
 
-const router = createBrowserRouter([
+// tokens live only as long as the page: a reload signs in again through Keycloak
+const userStore = new WebStorageStateStore({ store: new InMemoryWebStorage() });
+
+const failed = (
+  <NoticePage title="Something went wrong">Reload the page to try again.</NoticePage>
+);
+
+const routes = [
   {
     path: "/",
     Component: AttendeeLandingPage,
@@ -140,7 +149,18 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
   },
-]);
+  {
+    path: "*",
+    element: (
+      <NoticePage title="Not found">There is no page at this address.</NoticePage>
+    ),
+  },
+];
+
+// one boundary per page: a page that breaks keeps the header and the rest of the app
+const router = createBrowserRouter(
+  routes.map((route) => ({ ...route, errorElement: failed })),
+);
 
 const root = createRoot(document.getElementById("root")!);
 root.render(
@@ -153,6 +173,9 @@ root.render(
         post_logout_redirect_uri={import.meta.env.VITE_POST_LOGOUT_REDIRECT_URI}
         response_type="code"
         scope="openid profile email"
+        userStore={userStore}
+        // renewal uses the refresh token; never a hidden iframe
+        monitorSession={false}
       >
         <AppStatus>
           <RouterProvider router={router} />

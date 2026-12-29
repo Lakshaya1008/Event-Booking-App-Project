@@ -2,8 +2,9 @@ package com.event.tickets.services;
 
 import com.event.tickets.domain.CreateEventRequest;
 import com.event.tickets.domain.UpdateEventRequest;
+import com.event.tickets.domain.dtos.AttendeesReportDto;
+import com.event.tickets.domain.dtos.SalesDashboardDto;
 import com.event.tickets.domain.entities.Event;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -28,8 +29,8 @@ public interface EventService {
   Optional<Event> getPublishedEvent(UUID id);
 
   // Sales dashboard operations
-  Map<String, Object> getSalesDashboard(UUID organizerId, UUID eventId);
-  Map<String, Object> getAttendeesReport(UUID organizerId, UUID eventId);
+  SalesDashboardDto getSalesDashboard(UUID organizerId, UUID eventId);
+  AttendeesReportDto getAttendeesReport(UUID organizerId, UUID eventId);
 
   /** Marks published events whose end has passed as completed, and returns how many. */
   int autoCompleteExpiredEvents();

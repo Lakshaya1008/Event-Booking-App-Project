@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DEMO, DemoRole } from "../support/env";
-import { login } from "../support/login";
+import { login, visit } from "../support/login";
 
 test.use({ viewport: { width: 360, height: 740 } });
 
@@ -14,8 +14,11 @@ for (const [role, paths] of Object.entries(pages) as [DemoRole, string[]][]) {
   test(`no sideways scroll on a 360px phone: ${role}`, async ({ page }) => {
     await login(page, role);
     for (const path of paths) {
-      await page.goto(path);
+      await visit(page, path);
+      // moving inside the app loads nothing by itself: wait for what the page fetches
+      await page.waitForTimeout(500);
       await page.waitForLoadState("networkidle");
+      await expect(page.getByText("Loading..."), path).toHaveCount(0);
       // a redirect or a blank screen would also fit 360px, so make sure this page is the one measured
       expect(new URL(page.url()).pathname).toBe(path);
       await expect(page.getByRole("button").first(), path).toBeVisible();
@@ -27,7 +30,7 @@ for (const [role, paths] of Object.entries(pages) as [DemoRole, string[]][]) {
 
 test("form fields and switches can be tapped: at least 44px", async ({ page }) => {
   await login(page, "organizer");
-  await page.goto("/dashboard/events/create");
+  await visit(page, "/dashboard/events/create");
   const field = await page.locator('[data-slot="input"]').first().boundingBox();
   expect(field?.height).toBeGreaterThanOrEqual(44);
   // the switch is drawn small; what counts is the invisible area around it that takes the tap
@@ -40,7 +43,7 @@ test("form fields and switches can be tapped: at least 44px", async ({ page }) =
 
 test("Log Out is not highlighted until it is pointed at", async ({ page }) => {
   await login(page, "organizer");
-  await page.goto("/dashboard/events");
+  await visit(page, "/dashboard/events");
   await page.locator('[data-slot="dropdown-menu-trigger"]').click();
   await expect(page.getByRole("menuitem", { name: "Log Out" })).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });
@@ -58,7 +61,7 @@ test("a ticket type can be chosen with the keyboard", async ({ page }) => {
 
 test("Add Ticket Type stays readable under the pointer", async ({ page }) => {
   await login(page, "organizer");
-  await page.goto("/dashboard/events/create");
+  await visit(page, "/dashboard/events/create");
   const add = page.getByRole("button", { name: "Add Ticket Type" });
   await add.hover();
   await expect(add).toHaveCSS("background-color", "rgb(230, 234, 245)");
@@ -71,14 +74,14 @@ for (const [role, home] of [
 ] as const) {
   test(`/dashboard takes ${role} to their own page`, async ({ page }) => {
     await login(page, role);
-    await page.goto("/dashboard");
+    await visit(page, "/dashboard");
     await expect(page).toHaveURL(new RegExp(`${home}$`));
   });
 }
 
 test("the ticket type buttons still highlight on their row", async ({ page }) => {
   await login(page, "organizer");
-  await page.goto(`/dashboard/events/update/${DEMO.event}`);
+  await visit(page, `/dashboard/events/update/${DEMO.event}`);
   const edit = page.locator("button:has(svg.lucide-square-pen)").first();
   await edit.hover();
   await page.waitForTimeout(500); // the colour fades in; read it once it has settled
@@ -94,7 +97,7 @@ test("the ticket type buttons still highlight on their row", async ({ page }) =>
 
 test("staff see the result of a ticket code typed by hand", async ({ page }) => {
   await login(page, "staff");
-  await page.goto("/dashboard/validate-qr");
+  await visit(page, "/dashboard/validate-qr");
   await page.getByRole("button", { name: "Switch to Manual Entry" }).click();
   await page.getByPlaceholder(/ticket UUID/).fill("00000000-0000-4000-8000-000000000000");
   await page.getByRole("button", { name: "Validate Ticket" }).click();
@@ -107,14 +110,14 @@ test("staff see the result of a ticket code typed by hand", async ({ page }) => 
 
 test("the Dashboard button on an event page takes an attendee to their tickets", async ({ page }) => {
   await login(page, "attendee");
-  await page.goto(`/events/${DEMO.event}`);
+  await visit(page, `/events/${DEMO.event}`);
   await page.getByRole("button", { name: "Dashboard" }).click();
   await expect(page).toHaveURL(/\/dashboard\/tickets$/);
 });
 
 test("a switch that is off can be seen: at least 3:1 against the page", async ({ page }) => {
   await login(page, "organizer");
-  await page.goto("/dashboard/events/create");
+  await visit(page, "/dashboard/events/create");
   const toggle = page.getByRole("switch").first();
   await expect(toggle).toHaveAttribute("data-state", "unchecked");
   const ratio = await toggle.evaluate((el) => {
@@ -140,14 +143,14 @@ test("a switch that is off can be seen: at least 3:1 against the page", async ({
 
 test("the Dashboard button on the organizers page takes an attendee to their tickets", async ({ page }) => {
   await login(page, "attendee");
-  await page.goto("/organizers");
+  await visit(page, "/organizers");
   await page.getByRole("button", { name: "Dashboard" }).click();
   await expect(page).toHaveURL(/\/dashboard\/tickets$/);
 });
 
 test("a check that fails is not shown as a bad ticket, can be retried, and clears on a new code", async ({ page }) => {
   await login(page, "staff");
-  await page.goto("/dashboard/validate-qr");
+  await visit(page, "/dashboard/validate-qr");
   await page.getByRole("button", { name: "Switch to Manual Entry" }).click();
   const code = page.getByPlaceholder(/ticket UUID/);
   const validate = page.getByRole("button", { name: "Validate Ticket" });
@@ -168,7 +171,7 @@ test("a check that fails is not shown as a bad ticket, can be retried, and clear
 
 test("after a hand check the cursor stays in the box, and a server clash is not a bad ticket", async ({ page }) => {
   await login(page, "staff");
-  await page.goto("/dashboard/validate-qr");
+  await visit(page, "/dashboard/validate-qr");
   await page.getByRole("button", { name: "Switch to Manual Entry" }).click();
   const code = page.getByPlaceholder(/ticket UUID/);
   // the server uses 409 both for a refused ticket and for "two requests collided, retry"
