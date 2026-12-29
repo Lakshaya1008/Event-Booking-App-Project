@@ -13,12 +13,11 @@ import {
   TicketValidationResponse,
   UpdateEventRequest,
   PurchaseTicketRequest,
-  PurchaseTicketResponse,
   SalesDashboard,
   AttendeesReport,
-  TicketTypeResponseDto,
-  CreateTicketTypeDto,
-  UpdateTicketTypeDto,
+  TicketTypeResponse,
+  CreateTicketTypeRequest,
+  UpdateTicketTypeRequest,
 } from "@/domain/domain";
 
 /** Every failed call. `message` is ready to show; `status` (0 = no reply) and `code` are for behaviour. */
@@ -56,6 +55,10 @@ const UNCONFIRMED_SCAN =
   'We couldn\'t confirm this check-in. Scan again: "already used" may mean the first scan went through.';
 const saves = new WeakMap<Response, string>();
 
+// a server that never answers would otherwise leave the page waiting for good
+// shortcut: one limit for every call, downloads included; give downloads their own if reports grow large
+const TIMEOUT_MS = 30_000;
+
 async function request(
   path: string,
   {
@@ -79,6 +82,7 @@ async function request(
         ...(body !== undefined && { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     throw new ApiError(
@@ -223,7 +227,7 @@ export const purchaseTicket = async (
   eventId: string,
   ticketTypeId: string,
   quantity: number = 1,
-): Promise<PurchaseTicketResponse[]> => {
+): Promise<TicketDetails[]> => {
   const body: PurchaseTicketRequest = { quantity };
   return json(
     request(`/api/v1/events/${eventId}/ticket-types/${ticketTypeId}/tickets`, {
@@ -303,8 +307,8 @@ export const getAttendeesReport = async (
 export const createTicketType = async (
   accessToken: string,
   eventId: string,
-  request_: CreateTicketTypeDto,
-): Promise<TicketTypeResponseDto> => {
+  request_: CreateTicketTypeRequest,
+): Promise<TicketTypeResponse> => {
   return json(
     request(`/api/v1/events/${eventId}/ticket-types`, {
       token: accessToken,
@@ -317,7 +321,7 @@ export const createTicketType = async (
 export const listTicketTypes = async (
   accessToken: string,
   eventId: string,
-): Promise<TicketTypeResponseDto[]> => {
+): Promise<TicketTypeResponse[]> => {
   return json(
     request(`/api/v1/events/${eventId}/ticket-types`, { token: accessToken }),
   );
@@ -327,7 +331,7 @@ export const getTicketType = async (
   accessToken: string,
   eventId: string,
   ticketTypeId: string,
-): Promise<TicketTypeResponseDto> => {
+): Promise<TicketTypeResponse> => {
   return json(
     request(`/api/v1/events/${eventId}/ticket-types/${ticketTypeId}`, {
       token: accessToken,
@@ -339,8 +343,8 @@ export const updateTicketType = async (
   accessToken: string,
   eventId: string,
   ticketTypeId: string,
-  request_: UpdateTicketTypeDto,
-): Promise<TicketTypeResponseDto> => {
+  request_: UpdateTicketTypeRequest,
+): Promise<TicketTypeResponse> => {
   return json(
     request(`/api/v1/events/${eventId}/ticket-types/${ticketTypeId}`, {
       token: accessToken,

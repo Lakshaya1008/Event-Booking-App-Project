@@ -1,22 +1,15 @@
-import { expect, Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { post } from "../support/api";
 import { scalar } from "../support/db";
-import { DEMO, DEMO_PASSWORD, WEB } from "../support/env";
+import { DEMO } from "../support/env";
 import { demoToken } from "../support/keycloak";
+import { login, visit } from "../support/login";
 
 // The browser is deliberately far from India: what is typed and shown is India time wherever the organizer sits.
 test.use({ timezoneId: "America/New_York" });
 
 const utc = (column: string, id: string) =>
   scalar(`select to_char(${column} at time zone 'UTC', 'YYYY-MM-DD HH24:MI') from events where id = '${id}'`);
-
-async function login(page: Page) {
-  await page.goto("/login");
-  await page.locator("#username").fill(DEMO.users.organizer.email);
-  await page.locator("#password").fill(DEMO_PASSWORD());
-  await page.locator("#kc-login").click();
-  await page.waitForURL(`${WEB}/**`);
-}
 
 const event = (name: string) => ({
   name, venue: "Time Hall", status: "DRAFT",
@@ -39,8 +32,8 @@ test("10:00 in India is stored as 04:30 UTC, and saving the form keeps the times
   expect(body.start).toBe("2027-03-10T04:30:00Z");
   expect(utc("event_start", body.id)).toBe("2027-03-10 04:30");
 
-  await login(page);
-  await page.goto(`/dashboard/events/update/${body.id}`);
+  await login(page, "organizer");
+  await visit(page, `/dashboard/events/update/${body.id}`);
   await expect(page.getByText("March 10th, 2027").first()).toBeVisible();
   await expect(page.locator('input[type="time"]').first()).toHaveValue("10:00");
 
@@ -62,7 +55,7 @@ test("a time that the browser's own zone skips is still shown as typed", async (
   });
   expect(created.status()).toBe(201);
 
-  await login(page);
-  await page.goto(`/dashboard/events/update/${(await created.json()).id}`);
+  await login(page, "organizer");
+  await visit(page, `/dashboard/events/update/${(await created.json()).id}`);
   await expect(page.locator('input[type="time"]').first()).toHaveValue("02:30");
 });

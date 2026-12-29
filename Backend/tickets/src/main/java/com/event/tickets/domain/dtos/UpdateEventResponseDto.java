@@ -1,6 +1,7 @@
 package com.event.tickets.domain.dtos;
 
 import com.event.tickets.domain.entities.EventStatusEnum;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -15,10 +16,14 @@ public class UpdateEventResponseDto {
 
   private UUID id;
   private String name;
+  @Schema(nullable = true)
   private Instant start;
+  @Schema(nullable = true)
   private Instant end;
   private String venue;
+  @Schema(nullable = true)
   private Instant salesStart;
+  @Schema(nullable = true)
   private Instant salesEnd;
   private EventStatusEnum status;
   private List<UpdateTicketTypeResponseDto> ticketTypes;

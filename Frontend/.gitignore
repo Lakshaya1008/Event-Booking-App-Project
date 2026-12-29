@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Made from openapi.json by npm run build
+src/domain/api-types.ts
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

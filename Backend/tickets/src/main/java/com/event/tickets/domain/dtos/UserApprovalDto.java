@@ -1,5 +1,6 @@
 package com.event.tickets.domain.dtos;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -34,17 +35,22 @@ public class UserApprovalDto {
     private List<String> roles;
 
     /** When the user account was created (registration timestamp). */
+    @Schema(nullable = true)
     private Instant createdAt;
 
     /** Reason provided when the account was rejected. Null if not rejected. */
+    @Schema(nullable = true)
     private String rejectionReason;
 
     /** Timestamp when the account was approved. Only set for APPROVED status. */
+    @Schema(nullable = true)
     private Instant approvedAt;
 
     /** Timestamp when the account was rejected. Only set for REJECTED status. */
+    @Schema(nullable = true)
     private Instant rejectedAt;
 
     /** Name of the admin who reviewed (approved or rejected) this account. */
+    @Schema(nullable = true)
     private String approvedByName;
 }

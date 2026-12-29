@@ -2,6 +2,8 @@ import { ReactNode } from "react";
 import { useAuth } from "react-oidc-context";
 import { Navigate, useLocation } from "react-router";
 import { useRoles } from "@/hooks/use-roles";
+import { rememberPage } from "@/lib/remember-page";
+import NoticePage from "@/components/notice-page";
 
 interface ProtectedRouteProperties {
   children: ReactNode;
@@ -18,17 +20,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProperties> = ({ children, allowedR
   }
 
   if (!isAuthenticated) {
-    localStorage.setItem(
-      "redirectPath",
-      globalThis.location.pathname + globalThis.location.search,
-    );
+    rememberPage();
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (allowedRoles && allowedRoles.length > 0) {
     const hasRole = allowedRoles.some((role) => roles.includes(role));
     if (!hasRole) {
-      return <Navigate to="/" replace />;
+      return <NoticePage title="Not allowed">Your account cannot open this page.</NoticePage>;
     }
   }
 

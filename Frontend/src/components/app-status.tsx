@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { useAuth } from "react-oidc-context";
 import { Button } from "@/components/ui/button";
 import { SESSION_ENDED } from "@/lib/api";
+import { rememberPage } from "@/lib/remember-page";
 
 const watchConnection = (onChange: () => void) => {
   window.addEventListener("online", onChange);
@@ -45,11 +46,7 @@ const AppStatus = ({ children }: { children: ReactNode }) => {
       setUnreachable(true);
       return;
     }
-    // the callback page reads this and returns here
-    localStorage.setItem(
-      "redirectPath",
-      window.location.pathname + window.location.search,
-    );
+    rememberPage();
     await signinRedirect();
   };
 

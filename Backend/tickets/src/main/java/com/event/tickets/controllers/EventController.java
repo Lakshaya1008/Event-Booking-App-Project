@@ -6,10 +6,12 @@ import static com.event.tickets.util.JwtUtil.parseUserId;
 import com.event.tickets.config.SortableBy;
 import com.event.tickets.domain.CreateEventRequest;
 import com.event.tickets.domain.UpdateEventRequest;
+import com.event.tickets.domain.dtos.AttendeesReportDto;
 import com.event.tickets.domain.dtos.CreateEventRequestDto;
 import com.event.tickets.domain.dtos.CreateEventResponseDto;
 import com.event.tickets.domain.dtos.GetEventDetailsResponseDto;
 import com.event.tickets.domain.dtos.ListEventResponseDto;
+import com.event.tickets.domain.dtos.SalesDashboardDto;
 import com.event.tickets.domain.dtos.UpdateEventRequestDto;
 import com.event.tickets.domain.dtos.UpdateEventResponseDto;
 import com.event.tickets.domain.entities.Event;
@@ -17,7 +19,6 @@ import com.event.tickets.mappers.EventMapper;
 import com.event.tickets.services.EventService;
 import com.event.tickets.services.ExportService;
 import jakarta.validation.Valid;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -146,22 +147,20 @@ public class EventController {
     // Sales dashboard endpoints
     @GetMapping("/{eventId}/sales-dashboard")
     @PreAuthorize("hasRole('ORGANIZER')")
-    public ResponseEntity<Map<String, Object>> getSalesDashboard(
+    public ResponseEntity<SalesDashboardDto> getSalesDashboard(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID eventId) {
         UUID organizerId = parseUserId(jwt);
-        Map<String, Object> dashboard = eventService.getSalesDashboard(organizerId, eventId);
-        return ResponseEntity.ok(dashboard);
+        return ResponseEntity.ok(eventService.getSalesDashboard(organizerId, eventId));
     }
 
     @GetMapping("/{eventId}/attendees-report")
     @PreAuthorize("hasRole('ORGANIZER')")
-    public ResponseEntity<Map<String, Object>> getAttendeesReport(
+    public ResponseEntity<AttendeesReportDto> getAttendeesReport(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID eventId) {
         UUID organizerId = parseUserId(jwt);
-        Map<String, Object> report = eventService.getAttendeesReport(organizerId, eventId);
-        return ResponseEntity.ok(report);
+        return ResponseEntity.ok(eventService.getAttendeesReport(organizerId, eventId));
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.event.tickets.domain.dtos;
 
 import com.event.tickets.domain.entities.DiscountType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -23,8 +24,10 @@ public class DiscountResponseDto {
     private Instant validFrom;
     private Instant validTo;
     private Boolean active;
+    @Schema(nullable = true)
     private String description;
 
+    @Schema(nullable = true)
     private UUID createdBy;
 
     private Instant createdAt;

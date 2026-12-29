@@ -1,6 +1,7 @@
 package com.event.tickets.services.impl;
 
 import com.event.tickets.util.IndiaTime;
+import com.event.tickets.domain.dtos.SalesDashboardDto;
 import com.event.tickets.domain.entities.AuditAction;
 import com.event.tickets.domain.entities.AuditLog;
 import com.event.tickets.domain.entities.User;
@@ -19,11 +20,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static com.event.tickets.util.RequestUtil.extractClientIp;
@@ -46,7 +44,7 @@ public class ExportServiceImpl implements ExportService {
     @Override
     public byte[] generateSalesReportExcel(UUID organizerId, UUID eventId) {
         log.info("Generating sales report Excel: organizerId={}, eventId={}", organizerId, eventId);
-        Map<String, Object> salesData = eventService.getSalesDashboard(organizerId, eventId);
+        SalesDashboardDto salesData = eventService.getSalesDashboard(organizerId, eventId);
         byte[] excelBytes = createExcelWorkbook(salesData);
         auditSalesReportExport(organizerId, eventId);
         log.info("Sales report Excel generated: eventId={}, size={} bytes", eventId, excelBytes.length);
@@ -60,7 +58,7 @@ public class ExportServiceImpl implements ExportService {
         return String.format("%s_sales_report_%s.xlsx", sanitized, timestamp);
     }
 
-    private byte[] createExcelWorkbook(Map<String, Object> salesData) {
+    private byte[] createExcelWorkbook(SalesDashboardDto salesData) {
         try (XSSFWorkbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
 
@@ -79,7 +77,7 @@ public class ExportServiceImpl implements ExportService {
             rowNum++;
             Row eventRow = sheet.createRow(rowNum++);
             eventRow.createCell(0).setCellValue("Event:");
-            eventRow.createCell(1).setCellValue((String) salesData.get("eventName"));
+            eventRow.createCell(1).setCellValue(salesData.eventName());
 
             Row timestampRow = sheet.createRow(rowNum++);
             timestampRow.createCell(0).setCellValue("Generated:");
@@ -94,25 +92,25 @@ public class ExportServiceImpl implements ExportService {
             Row totalTicketsRow = sheet.createRow(rowNum++);
             totalTicketsRow.createCell(0).setCellValue("Total Tickets Sold:");
             Cell totalTicketsCell = totalTicketsRow.createCell(1);
-            totalTicketsCell.setCellValue((Integer) salesData.get("totalTicketsSold"));
+            totalTicketsCell.setCellValue(salesData.totalTicketsSold());
             totalTicketsCell.setCellStyle(numberStyle);
 
             Row totalRevenueBeforeRow = sheet.createRow(rowNum++);
             totalRevenueBeforeRow.createCell(0).setCellValue("Total Revenue (Before Discount):");
             Cell totalRevenueBeforeCell = totalRevenueBeforeRow.createCell(1);
-            totalRevenueBeforeCell.setCellValue(((BigDecimal) salesData.get("totalRevenueBeforeDiscount")).doubleValue());
+            totalRevenueBeforeCell.setCellValue(salesData.totalRevenueBeforeDiscount().doubleValue());
             totalRevenueBeforeCell.setCellStyle(currencyStyle);
 
             Row totalDiscountRow = sheet.createRow(rowNum++);
             totalDiscountRow.createCell(0).setCellValue("Total Discount Given:");
             Cell totalDiscountCell = totalDiscountRow.createCell(1);
-            totalDiscountCell.setCellValue(((BigDecimal) salesData.get("totalDiscountGiven")).doubleValue());
+            totalDiscountCell.setCellValue(salesData.totalDiscountGiven().doubleValue());
             totalDiscountCell.setCellStyle(currencyStyle);
 
             Row totalRevenueFinalRow = sheet.createRow(rowNum++);
             totalRevenueFinalRow.createCell(0).setCellValue("Final Revenue (After Discount):");
             Cell totalRevenueFinalCell = totalRevenueFinalRow.createCell(1);
-            totalRevenueFinalCell.setCellValue(((BigDecimal) salesData.get("totalRevenueFinal")).doubleValue());
+            totalRevenueFinalCell.setCellValue(salesData.totalRevenueFinal().doubleValue());
             totalRevenueFinalCell.setCellStyle(currencyStyle);
 
             rowNum++;
@@ -132,39 +130,35 @@ public class ExportServiceImpl implements ExportService {
                 headerCell.setCellStyle(headerStyle);
             }
 
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> ticketTypeStats =
-                    (List<Map<String, Object>>) salesData.get("ticketTypeBreakdown");
-
-            for (Map<String, Object> typeStats : ticketTypeStats) {
+            for (SalesDashboardDto.TicketTypeSales typeStats : salesData.ticketTypeBreakdown()) {
                 Row dataRow = sheet.createRow(rowNum++);
-                dataRow.createCell(0).setCellValue((String) typeStats.get("ticketTypeName"));
+                dataRow.createCell(0).setCellValue(typeStats.ticketTypeName());
 
                 Cell basePriceCell = dataRow.createCell(1);
-                basePriceCell.setCellValue(((BigDecimal) typeStats.get("basePrice")).doubleValue());
+                basePriceCell.setCellValue(typeStats.basePrice().doubleValue());
                 basePriceCell.setCellStyle(currencyStyle);
 
                 Cell soldCell = dataRow.createCell(2);
-                soldCell.setCellValue((Integer) typeStats.get("sold"));
+                soldCell.setCellValue(typeStats.sold());
                 soldCell.setCellStyle(numberStyle);
 
                 Cell revenueBeforeCell = dataRow.createCell(3);
-                revenueBeforeCell.setCellValue(((BigDecimal) typeStats.get("revenueBeforeDiscount")).doubleValue());
+                revenueBeforeCell.setCellValue(typeStats.revenueBeforeDiscount().doubleValue());
                 revenueBeforeCell.setCellStyle(currencyStyle);
 
                 Cell discountCell = dataRow.createCell(4);
-                discountCell.setCellValue(((BigDecimal) typeStats.get("discountGiven")).doubleValue());
+                discountCell.setCellValue(typeStats.discountGiven().doubleValue());
                 discountCell.setCellStyle(currencyStyle);
 
                 Cell revenueFinalCell = dataRow.createCell(5);
-                revenueFinalCell.setCellValue(((BigDecimal) typeStats.get("revenueFinal")).doubleValue());
+                revenueFinalCell.setCellValue(typeStats.revenueFinal().doubleValue());
                 revenueFinalCell.setCellStyle(currencyStyle);
 
                 Cell remainingCell = dataRow.createCell(6);
                 // remaining is nullable (null = unlimited) — guard against NPE
-                Object remaining = typeStats.get("remaining");
+                Integer remaining = typeStats.remaining();
                 if (remaining != null) {
-                    remainingCell.setCellValue((Integer) remaining);
+                    remainingCell.setCellValue(remaining);
                     remainingCell.setCellStyle(numberStyle);
                 } else {
                     remainingCell.setCellValue("Unlimited");

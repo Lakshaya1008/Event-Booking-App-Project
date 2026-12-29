@@ -1,5 +1,6 @@
 package com.event.tickets.domain.dtos;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -20,14 +21,23 @@ public class AuditLogDto {
 
     private UUID id;
     private String action;
+    @Schema(nullable = true)
     private String actorName;
+    @Schema(nullable = true)
     private UUID actorId;
+    @Schema(nullable = true)
     private String targetUserName;
+    @Schema(nullable = true)
     private UUID targetUserId;
+    @Schema(nullable = true)
     private String eventName;
+    @Schema(nullable = true)
     private UUID eventId;
+    @Schema(nullable = true)
     private String resourceType;
+    @Schema(nullable = true)
     private UUID resourceId;
+    @Schema(nullable = true)
     private String details;
     private Instant createdAt;
 }

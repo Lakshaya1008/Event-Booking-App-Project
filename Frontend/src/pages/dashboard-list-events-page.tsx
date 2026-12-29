@@ -86,7 +86,7 @@ const DashboardListEventsPage: React.FC = () => {
     load();
   }, [isLoading, user, refreshEvents]);
 
-  const formatDate = (date?: Date) => {
+  const formatDate = (date?: string | null) => {
     if (!date) {
       return "TBD";
     }
@@ -98,7 +98,7 @@ const DashboardListEventsPage: React.FC = () => {
     });
   };
 
-  const formatTime = (date?: Date) => {
+  const formatTime = (date?: string | null) => {
     if (!date) {
       return "";
     }

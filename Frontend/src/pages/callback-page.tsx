@@ -15,10 +15,10 @@ const CallbackPage: React.FC = () => {
       const redirectPath = localStorage.getItem("redirectPath");
       if (redirectPath) {
         localStorage.removeItem("redirectPath");
-        navigate(redirectPath);
+        navigate(redirectPath, { replace: true });
         return;
       }
-      navigate("/");
+      navigate("/", { replace: true });
     }
   }, [isLoading, isAuthenticated, navigate]);
 
