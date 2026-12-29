@@ -78,7 +78,6 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             doNothing().when(keycloakAdminService).activateUser(any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
         }
 
         @Test
@@ -125,7 +124,8 @@ class RegistrationServiceImplTest {
         @DisplayName("sends registration email")
         void sendsRegistrationEmail() {
             service.register(request);
-            verify(emailService).sendRegistrationEmail("newuser@test.com", "New User", false);
+            verify(emailService).queueRegistration(
+                    argThat(u -> "newuser@test.com".equals(u.getEmail())), eq(false));
         }
     }
 
@@ -185,11 +185,11 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             service.register(request);
 
-            verify(emailService).sendRegistrationEmail("newuser@test.com", "New User", true);
+            verify(emailService).queueRegistration(
+                    argThat(u -> "newuser@test.com".equals(u.getEmail())), eq(true));
         }
 
         @Test
@@ -205,7 +205,6 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             RegisterResponseDto result = service.register(request);
 
@@ -243,7 +242,6 @@ class RegistrationServiceImplTest {
             when(eventRepository.findById(eventId)).thenReturn(Optional.of(staffEvent));
             when(eventRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             var response = service.register(request);
 
@@ -273,7 +271,6 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
 
             service.register(request);
 
@@ -366,7 +363,6 @@ class RegistrationServiceImplTest {
             doNothing().when(keycloakAdminService).assignRoleToUser(any(), any());
             doNothing().when(keycloakAdminService).activateUser(any());
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            doNothing().when(emailService).sendRegistrationEmail(any(), any(), anyBoolean());
         }
 
         @Test

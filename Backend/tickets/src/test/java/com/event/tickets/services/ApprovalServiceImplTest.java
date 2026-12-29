@@ -141,7 +141,7 @@ class ApprovalServiceImplTest {
 
             service.approveUser(userId, adminId);
 
-            verify(emailService).sendApprovalEmail("bob@test.com", "Bob");
+            verify(emailService).queueApproval(pendingUser);
         }
 
         @Test
@@ -253,7 +253,7 @@ class ApprovalServiceImplTest {
 
             service.rejectUser(userId, adminId, "Does not meet criteria");
 
-            verify(emailService).sendRejectionEmail("bob@test.com", "Bob", "Does not meet criteria");
+            verify(emailService).queueRejection(pendingUser, "Does not meet criteria");
         }
 
         /**

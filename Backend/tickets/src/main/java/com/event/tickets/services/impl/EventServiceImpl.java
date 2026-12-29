@@ -23,7 +23,7 @@ import com.event.tickets.repositories.TicketRepository;
 import com.event.tickets.repositories.UserRepository;
 import com.event.tickets.services.AuditLogService;
 import com.event.tickets.services.AuthorizationService;
-import com.event.tickets.services.EventCancellationNotifier;
+import com.event.tickets.services.EmailService;
 import com.event.tickets.services.EventService;
 import com.event.tickets.services.SystemUserProvider;
 import java.math.BigDecimal;
@@ -45,8 +45,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,7 +73,7 @@ public class EventServiceImpl implements EventService {
     private final TicketRepository ticketRepository;
     private final AuditLogService auditLogService;
     private final SystemUserProvider systemUserProvider;
-    private final EventCancellationNotifier cancellationNotifier;
+    private final EmailService emailService;
 
     // ── Valid status transitions ──────────────────────────────────────────────
 
@@ -295,10 +293,8 @@ public class EventServiceImpl implements EventService {
         if (becomingCancelled) {
             // Collect buyers BEFORE cancelling: the query skips cancelled tickets, so after the
             // bulk update it returned nobody and no cancellation emails were sent.
-            List<EventCancellationNotifier.Recipient> recipients = ticketRepository
-                    .findDistinctPurchasersByEventId(id, TicketStatusEnum.CANCELLED).stream()
-                    .map(row -> new EventCancellationNotifier.Recipient((String) row[0], (String) row[1]))
-                    .toList();
+            List<Object[]> buyers = ticketRepository
+                    .findDistinctPurchasersByEventId(id, TicketStatusEnum.CANCELLED);
 
             int cancelledPurchased = ticketRepository.bulkUpdateStatusByEventId(
                     id, TicketStatusEnum.PURCHASED, TicketStatusEnum.CANCELLED);
@@ -308,7 +304,8 @@ public class EventServiceImpl implements EventService {
 
             log.info("Event '{}' cancelled — {} ticket(s) bulk-cancelled", id, cancelledCount);
             emitEventCancelledAudit(organizerId, savedEvent, cancelledCount);
-            notifyBuyersAfterCommit(recipients, savedEvent.getName());
+            buyers.forEach(row -> emailService.queueEventCancelled(
+                    savedEvent, (UUID) row[0], (String) row[1], (String) row[2]));
         }
 
         return savedEvent;
@@ -498,27 +495,6 @@ public class EventServiceImpl implements EventService {
         if (salesStart != null && salesEnd == null && start != null && !salesStart.isBefore(start))
             throw new InvalidBusinessStateException(
                     "Sales would never open: set the sales start before the event start, or add a sales end.");
-    }
-
-    /**
-     * Sends cancellation emails only once the cancellation is committed, so buyers are never
-     * told about a cancellation that was rolled back. The notifier runs them in the background.
-     */
-    private void notifyBuyersAfterCommit(List<EventCancellationNotifier.Recipient> recipients,
-                                         String eventName) {
-        if (recipients.isEmpty()) {
-            return;
-        }
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            cancellationNotifier.notifyBuyers(recipients, eventName);
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                cancellationNotifier.notifyBuyers(recipients, eventName);
-            }
-        });
     }
 
     private void emitEventCancelledAudit(UUID organizerId, Event event, int ticketsCancelled) {

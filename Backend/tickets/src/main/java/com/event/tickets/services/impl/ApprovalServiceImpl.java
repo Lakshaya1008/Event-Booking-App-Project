@@ -78,11 +78,7 @@ public class ApprovalServiceImpl implements ApprovalService {
         user.setKeycloakSyncPending(false);
         userRepository.save(user);
 
-        try {
-            emailService.sendApprovalEmail(user.getEmail(), user.getName());
-        } catch (Exception e) {
-            log.error("Failed to send approval email to user {}: {}", user.getId(), e.getMessage());
-        }
+        emailService.queueApproval(user);
 
         emitApprovalAudit(AuditAction.USER_APPROVED, admin, user,
                 "userId=" + userId + ",approvedBy=" + adminId);
@@ -123,11 +119,7 @@ public class ApprovalServiceImpl implements ApprovalService {
                     userId, e.getMessage());
         }
 
-        try {
-            emailService.sendRejectionEmail(user.getEmail(), user.getName(), reason);
-        } catch (Exception e) {
-            log.error("Failed to send rejection email to user {}: {}", user.getId(), e.getMessage());
-        }
+        emailService.queueRejection(user, reason);
 
         emitApprovalAudit(AuditAction.USER_REJECTED, admin, user,
                 "userId=" + userId + ",rejectedBy=" + adminId + ",reason=" + reason);

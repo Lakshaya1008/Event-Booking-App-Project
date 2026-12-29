@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Every scheduled job. Each first runs 5 minutes after startup, and on one server at a time. */
+/** Every scheduled job, each on one server at a time. All but the email one first run 5 minutes after startup. */
 @Component
 @RequiredArgsConstructor
 public class ScheduledJobs {
@@ -19,7 +19,18 @@ public class ScheduledJobs {
     private final ApprovalService approvalService;
     private final EventService eventService;
     private final JobRunCleanup jobRunCleanup;
+    private final EmailSender emailSender;
     private final SharedRateLimits sharedRateLimits;
+
+    // looks first, so job_runs gets a row only when there was something to send
+    @Scheduled(
+            initialDelayString = "${app.scheduler.email-initial-delay-ms:10000}",
+            fixedDelayString = "${app.scheduler.email-delay-ms:5000}")
+    void sendEmails() {
+        if (emailSender.hasDue()) {
+            jobRunner.run("email-send", EmailSender.CLAIM, emailSender::sendDue);
+        }
+    }
 
     @Scheduled(
             fixedRateString = "${app.scheduler.invite-expiry-rate-ms:900000}",

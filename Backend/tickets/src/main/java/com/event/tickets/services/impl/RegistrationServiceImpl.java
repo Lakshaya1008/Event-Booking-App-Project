@@ -210,8 +210,11 @@ public class RegistrationServiceImpl implements RegistrationService {
                     "email=" + normalizedEmail + ",role=" + assignedRole + ",requiresApproval=" + requiresApproval,
                     clientIp, userAgent);
 
-            // Step 9: Send confirmation email (fire-and-forget)
-            emailService.sendRegistrationEmail(user.getEmail(), user.getName(), requiresApproval);
+            // Step 9: Queue the emails; they are saved with the account or not at all
+            emailService.queueRegistration(user, requiresApproval);
+            if ("STAFF".equals(assignedRole) && eventId != null) {
+                emailService.queueStaffAssigned(user, inviteCode.getEvent());
+            }
 
             // Step 10: Build response
             RegisterResponseDto response = new RegisterResponseDto();

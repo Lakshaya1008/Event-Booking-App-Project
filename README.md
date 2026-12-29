@@ -28,7 +28,7 @@ flowchart LR
     Browser -- "login (OIDC)" --> KC["Keycloak<br/>(:9090)"]
     API -- "users, roles (admin API)<br/>signing keys" --> KC
     API -- "JPA, row locks" --> DB[("PostgreSQL<br/>Flyway V1-V11")]
-    API -. "async, after commit" .-> Mail["Email (Brevo)"]
+    API -. "outbox, sent by a job" .-> Mail["Email (Brevo)"]
 ```
 
 Request path: JWT check → `UserAccessFilter` (user exists in the database and in Keycloak, account approved) → controller (`@PreAuthorize` roles) → service (per-resource authorization) → repository.
@@ -159,7 +159,7 @@ Known gaps are listed under Honest limits.
 - **No real payments.** Tickets are issued without charging anyone. No refunds, no waiting lists.
 - **Login is Keycloak's page for now.** The plan is own login and registration pages with an httpOnly cookie session; that is not built. The frontend still uses `react-oidc-context` and keeps tokens in the browser.
 - **The frontend is the old one.** CI builds and lints it, but its own tests (`npm test`) are few; the browser tests cover the main flows.
-- **Email is a stub in local runs** (`MAIL_ENABLED=false`); Brevo is only used when configured.
+- **Local runs send email to Mailpit** (http://127.0.0.1:8025), never to real addresses; Brevo is used only with `MAIL_MODE=brevo`. The app does not start without `MAIL_MODE`, so a server cannot silently send nothing.
 - **Single instance, single region.** No Redis or cache; roles are looked up in Keycloak once per request. Not built or tested for several backend servers.
 - **Audit rows are written after the request commits.** If the server dies in that moment, that audit row is lost.
 - **Known review findings not fixed yet:** scans do not check the event date, rejected scans are not audited, a user with both organizer and staff roles is checked as organizer only, no token audience check, no idempotency key on purchases, organizers can see attendees' IP addresses in the audit endpoint.

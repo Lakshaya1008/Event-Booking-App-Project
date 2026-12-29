@@ -16,6 +16,7 @@ import com.event.tickets.services.EventStaffService;
 import com.event.tickets.services.KeycloakAdminService;
 import com.event.tickets.services.SystemUserProvider;
 import com.event.tickets.services.AuditLogService;
+import com.event.tickets.services.EmailService;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ public class EventStaffServiceImpl implements EventStaffService {
     private final KeycloakAdminService keycloakAdminService;
     private final SystemUserProvider systemUserProvider;
     private final AuditLogService auditLogService;
+    private final EmailService emailService;
 
     // ── ASSIGN ────────────────────────────────────────────────────────────────
 
@@ -87,6 +89,7 @@ public class EventStaffServiceImpl implements EventStaffService {
 
         emitStaffAudit(AuditAction.STAFF_ASSIGNED, organizer, user, event,
                 String.format("Assigned %s as staff to event: %s", user.getName(), event.getName()));
+        emailService.queueStaffAssigned(user, event);
 
         List<StaffMemberDto> staffList = eventRepository.findStaffByEventId(eventId);
         return new EventStaffResponseDto(eventId, event.getName(), staffList, staffList.size());

@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @EnableJpaAuditing
 @EnableScheduling
-@EnableAsync // needed for @Async (e.g. EventCancellationNotifier) to run in the background
+@EnableAsync // needed for @Async (DatabaseInitializer) to run in the background
 @SpringBootApplication
 public class EventBookingAppApplication {
 
