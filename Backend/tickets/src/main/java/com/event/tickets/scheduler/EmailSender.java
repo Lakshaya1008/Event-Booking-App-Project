@@ -2,11 +2,13 @@ package com.event.tickets.scheduler;
 
 import com.event.tickets.services.EmailType;
 import com.event.tickets.util.EmailTemplates;
+import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +33,7 @@ public class EmailSender {
     public static final Duration CLAIM = Duration.ofMinutes(10);
     private static final Duration LONGEST_BATCH = Duration.ofMinutes(7);
     private static final int BATCH = 50;
+    private static final Duration ACCOUNT_REFUSED_WAIT = Duration.ofMinutes(15);
     private static final List<Duration> RETRY_AFTER = List.of(Duration.ofMinutes(1), Duration.ofMinutes(5),
             Duration.ofMinutes(15), Duration.ofHours(1), Duration.ofHours(6));
     private static final Pattern ADDRESS = Pattern.compile("[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+");
@@ -47,7 +50,7 @@ public class EmailSender {
     private final RestTemplate http;
     private final String serverId = UUID.randomUUID().toString();
 
-    @Value("${app.mail.mode:log}")
+    @Value("${app.mail.mode}")
     private Mode mode;
     @Value("${app.mail.mailpit-url:http://127.0.0.1:8025}")
     private String mailpitUrl;
@@ -65,6 +68,12 @@ public class EmailSender {
     public EmailSender(JdbcTemplate db, RestTemplate http) {
         this.db = db;
         this.http = http;
+    }
+
+    @PostConstruct
+    void requireMode() {
+        // an empty MAIL_MODE turns into null, which would be treated as brevo
+        Objects.requireNonNull(mode, "MAIL_MODE must be log, mailpit or brevo");
     }
 
     public boolean hasDue() {
@@ -101,9 +110,7 @@ public class EmailSender {
                 sent++;
             } catch (HttpClientErrorException.TooManyRequests e) {
                 // wait as long as asked; being told to slow down is not a failed attempt
-                Duration wait = askedWait(e);
-                release(email, wait);
-                claimed.subList(claimed.indexOf(email) + 1, claimed.size()).forEach(rest -> release(rest, wait));
+                releaseFrom(claimed, email, askedWait(e));
                 break;
             } catch (HttpClientErrorException.BadRequest e) {
                 if (REFUSED_RECIPIENT.matcher(e.getResponseBodyAsString()).find()) {
@@ -112,7 +119,14 @@ public class EmailSender {
                     retryLater(email, "HTTP_400");
                 }
             } catch (HttpClientErrorException e) {
-                retryLater(email, "HTTP_" + e.getStatusCode().value());
+                int status = e.getStatusCode().value();
+                // bad key, no credits, account blocked: not this email's fault, so no attempt is counted
+                if (status == 401 || status == 402 || status == 403) {
+                    log.error("The mail provider refused the account (HTTP {}), emails are waiting", status);
+                    releaseFrom(claimed, email, ACCOUNT_REFUSED_WAIT);
+                    break;
+                }
+                retryLater(email, "HTTP_" + status);
             } catch (RuntimeException e) {
                 retryLater(email, e.getClass().getSimpleName());
             }
@@ -189,6 +203,10 @@ public class EmailSender {
                         + " next_attempt_at = now() + make_interval(secs => ?), claimed_by = null,"
                         + " claimed_until = null where id = ? and claimed_by = ?",
                 code, RETRY_AFTER.get(email.attempts()).toSeconds(), email.id(), serverId);
+    }
+
+    private void releaseFrom(List<Queued> claimed, Queued first, Duration wait) {
+        claimed.subList(claimed.indexOf(first), claimed.size()).forEach(email -> release(email, wait));
     }
 
     private void release(Queued email, Duration wait) {

@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -133,6 +135,26 @@ class EmailOutboxPostgresTest extends PostgresIntegrationTest {
         sender.sendDue();
         assertThat(row()).containsEntry("status", "DEAD").containsEntry("attempts", 1)
                 .containsEntry("last_error_code", "INVALID_ADDRESS");
+    }
+
+    @Test
+    @DisplayName("when the provider refuses the account, the email waits without losing an attempt")
+    void waitsWhenTheAccountIsRefused() throws Exception {
+        approve();
+        HttpServer provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        provider.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(401, -1);
+            exchange.close();
+        });
+        provider.start();
+        try {
+            sendTo("http://127.0.0.1:" + provider.getAddress().getPort());
+            assertThat(sender.sendDue()).isZero();
+        } finally {
+            provider.stop(0);
+        }
+        assertThat(row()).containsEntry("status", "PENDING").containsEntry("attempts", 0);
+        assertThat(sender.hasDue()).isFalse();
     }
 
     @Test
