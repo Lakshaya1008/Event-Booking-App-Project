@@ -1,7 +1,7 @@
 import { expect, Page, test } from "@playwright/test";
 import { purchase } from "../support/api";
 import { scalar } from "../support/db";
-import { DEMO, DEMO_PASSWORD, DemoRole } from "../support/env";
+import { DEMO, DEMO_PASSWORD, DemoRole, WEB } from "../support/env";
 import { demoToken } from "../support/keycloak";
 
 test.describe.configure({ mode: "serial" });
@@ -12,7 +12,7 @@ async function login(page: Page, role: DemoRole) {
   await page.locator("#username").fill(DEMO.users[role].email);
   await page.locator("#password").fill(DEMO_PASSWORD());
   await page.locator("#kc-login").click();
-  await page.waitForURL(/localhost:3000/);
+  await page.waitForURL(`${WEB}/**`);
 }
 
 test("attendee logs in and sees their tickets page, but is turned away from organizer pages", async ({ page }) => {

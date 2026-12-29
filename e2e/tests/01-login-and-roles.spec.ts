@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { get, post } from "../support/api";
-import { DEMO, DEMO_PASSWORD, DemoRole } from "../support/env";
+import { DEMO, DEMO_PASSWORD, DemoRole, KEYCLOAK, REALM } from "../support/env";
 import { claims, demoToken, tokenFor } from "../support/keycloak";
 
 // Real Keycloak, real backend. Every demo account logs in, its token carries its role, and the backend lets it
@@ -30,7 +30,7 @@ for (const role of Object.keys(matrix) as DemoRole[]) {
     const c = claims(token);
     expect(c.sub).toBe(DEMO.users[role].id);
     expect(c.realm_access.roles).toContain(role.toUpperCase());
-    expect(c.iss).toBe("http://localhost:9090/realms/event-ticket-platform");
+    expect(c.iss).toBe(`${KEYCLOAK}/realms/${REALM}`);
 
     for (const path of matrix[role].allowed) {
       expect(await (await get(request, path, token)).status(), `${role} GET ${path}`).toBe(200);
