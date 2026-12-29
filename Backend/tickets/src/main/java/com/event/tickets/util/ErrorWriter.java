@@ -16,8 +16,18 @@ public final class ErrorWriter {
     }
 
     public static void write(HttpServletResponse response, ErrorCode code) throws IOException {
-        response.setStatus(code.status().value());
+        write(response, ErrorDto.of(code));
+    }
+
+    /** 429 with the wait in both the Retry-After header and the body. */
+    public static void writeRateLimited(HttpServletResponse response, long retryAfterSeconds) throws IOException {
+        response.setHeader("Retry-After", Long.toString(retryAfterSeconds));
+        write(response, ErrorDto.rateLimited(retryAfterSeconds));
+    }
+
+    private static void write(HttpServletResponse response, ErrorDto error) throws IOException {
+        response.setStatus(error.status());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        response.getWriter().write(JSON.writeValueAsString(ErrorDto.of(code)));
+        response.getWriter().write(JSON.writeValueAsString(error));
     }
 }

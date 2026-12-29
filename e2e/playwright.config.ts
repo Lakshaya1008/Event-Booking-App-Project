@@ -5,6 +5,7 @@ import { WEB } from "./support/env";
 // (99-rate-limit) deliberately exhausts the anonymous request allowance of this machine.
 export default defineConfig({
   testDir: "./tests",
+  globalSetup: "./support/global-setup.ts",
   workers: 1,
   fullyParallel: false,
   retries: 0,
