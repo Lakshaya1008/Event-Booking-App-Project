@@ -33,7 +33,7 @@ import org.springframework.web.util.UrlPathHelper;
  * request costs no user query and no Keycloak call.
  */
 @Component
-@Order(0)
+@Order(100)
 @RequiredArgsConstructor
 @Slf4j
 public class RateLimitingFilter implements Filter {
@@ -102,7 +102,7 @@ public class RateLimitingFilter implements Filter {
             return 0; // Spring Security refuses these calls to anonymous callers
         }
         // the decoded path, as the controllers see it: an encoded letter must not slip past
-        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
+        String path = request.getRequestURI();
         String method = request.getMethod();
         boolean read = "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
 
