@@ -53,7 +53,7 @@ import {
   Ticket,
   Trash,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { useNavigate, useParams } from "react-router";
 
@@ -139,6 +139,23 @@ const toTicketTypeData = (
   description: ticketType.description ?? undefined,
 });
 
+type SavedTicketType = Omit<TicketTypeResponse, "createdAt" | "updatedAt">;
+
+// what Update writes over, in a form two reads of the event can be compared in
+const savedFields = (event: EventDetails) =>
+  JSON.stringify([
+    event.name,
+    event.start,
+    event.end,
+    event.venue,
+    event.salesStart,
+    event.salesEnd,
+    event.status,
+    [...event.ticketTypes]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((t) => [t.id, t.name, t.price, t.description ?? null, t.totalAvailable ?? null]),
+  ]);
+
 interface EventData {
   id: string | undefined;
   name: string;
@@ -198,6 +215,19 @@ const DashboardManageEventPage: React.FC = () => {
     setEventData((prev) => ({ ...prev, [field]: value }));
   };
 
+  // the event as the server had it when the form was filled
+  const loaded = useRef<EventDetails>(undefined);
+  // the user's own ticket type saves are not somebody else's change
+  const rememberTicketTypes = (
+    change: (saved: EventDetails["ticketTypes"]) => SavedTicketType[],
+  ) => {
+    if (!loaded.current) return;
+    loaded.current = {
+      ...loaded.current,
+      ticketTypes: change(loaded.current.ticketTypes) as EventDetails["ticketTypes"],
+    };
+  };
+
   const accessToken = user?.access_token;
   // sign-in renews itself every few minutes: loading again then would wipe what was typed
   const isLoaded = eventData.id === id;
@@ -207,6 +237,7 @@ const DashboardManageEventPage: React.FC = () => {
       const fetchEvent = async () => {
         const event: EventDetails = await getEvent(accessToken, id);
         if (isOutdated) return;
+        loaded.current = event;
         setEventData({
           id: event.id,
           name: event.name,
@@ -280,6 +311,15 @@ const DashboardManageEventPage: React.FC = () => {
     };
 
     try {
+      // shortcut: a change saved between this read and the PUT is still overwritten;
+      // closing that needs a version number the server checks
+      const current = await getEvent(accessToken, id);
+      if (!loaded.current || savedFields(current) !== savedFields(loaded.current)) {
+        setError(
+          "This event was changed after you opened it, so nothing was saved. Copy what you typed, then reload the page.",
+        );
+        return;
+      }
       await updateEvent(accessToken, id, request);
       navigate("/dashboard/events");
     } catch (err) {
@@ -389,22 +429,24 @@ const DashboardManageEventPage: React.FC = () => {
         setError(undefined);
         setIsSavingTicketType(true);
         if (!currentTicketType.id || isTempId(currentTicketType.id)) {
-          const created = toTicketTypeData(
-            await createTicketType(user.access_token, eventData.id, details),
-          );
+          const reply = await createTicketType(user.access_token, eventData.id, details);
+          rememberTicketTypes((saved) => [...saved, reply]);
+          const created = toTicketTypeData(reply);
           setEventData((prev) => ({
             ...prev,
             ticketTypes: [...prev.ticketTypes, created],
           }));
         } else {
-          const updated = toTicketTypeData(
-            await updateTicketType(
-              user.access_token,
-              eventData.id,
-              currentTicketType.id,
-              { id: currentTicketType.id, ...details },
-            ),
+          const reply = await updateTicketType(
+            user.access_token,
+            eventData.id,
+            currentTicketType.id,
+            { id: currentTicketType.id, ...details },
           );
+          rememberTicketTypes((saved) =>
+            saved.map((t) => (t.id === reply.id ? reply : t)),
+          );
+          const updated = toTicketTypeData(reply);
           setEventData((prev) => ({
             ...prev,
             ticketTypes: prev.ticketTypes.map((t) =>
@@ -450,6 +492,7 @@ const DashboardManageEventPage: React.FC = () => {
       try {
         setError(undefined);
         await deleteTicketType(user.access_token, eventData.id, id);
+        rememberTicketTypes((saved) => saved.filter((t) => t.id !== id));
         setEventData((prev) => ({
           ...prev,
           ticketTypes: prev.ticketTypes.filter((t) => t.id !== id),

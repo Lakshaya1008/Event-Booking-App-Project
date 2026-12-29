@@ -66,3 +66,19 @@ test("a server that never answers a purchase does not leave the page waiting for
   // the limit is 30 seconds of real time
   await expect(page.getByText("We couldn't confirm that this went through.")).toBeVisible({ timeout: 40_000 });
 });
+
+test("Update does not overwrite an event changed since the form was loaded", async ({ page }) => {
+  await openDemoEvent(page);
+  let saves = 0;
+  await page.route(`**/api/v1/events/${DEMO.event}`, async (route) => {
+    if (route.request().method() === "PUT") {
+      saves++;
+      return route.fulfill({ status: 200, json: {} });
+    }
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), venue: "Changed elsewhere" } });
+  });
+  await page.getByRole("button", { name: "Update" }).click();
+  await expect(page.getByText("This event was changed after you opened it")).toBeVisible();
+  expect(saves).toBe(0);
+});
