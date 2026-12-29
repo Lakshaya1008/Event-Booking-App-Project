@@ -109,8 +109,9 @@ public class AuditLog {
     outcome = action.outcome();
     operationId = cut(MDC.get(RequestIds.LOG_KEY), 64);
     // The system user also stands in for a visitor who has no account yet, so only work with no
-    // request behind it is a job.
-    boolean job = operationId == null && actor != null && SystemUser.SYSTEM_USER_UUID.equals(actor.getId());
+    // request behind it, or done by JobRunner, is a job.
+    boolean job = (operationId == null || MDC.get(RequestIds.JOB_KEY) != null)
+        && actor != null && SystemUser.SYSTEM_USER_UUID.equals(actor.getId());
     actorType = job ? "SYSTEM_JOB" : "USER";
     if (!"SECURITY".equals(category)) {
       ipAddress = null;

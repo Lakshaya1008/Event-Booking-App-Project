@@ -65,4 +65,12 @@ public interface ApprovalService {
    * @return Page of all users with approval status
    */
   Page<UserApprovalDto> getAllUsersWithApprovalStatus(Pageable pageable);
+
+  /**
+   * Retries Keycloak for users whose earlier update failed, so Keycloak matches the database.
+   *
+   * @return how many users were updated
+   * @throws IllegalStateException if any user failed again; the others are still saved
+   */
+  int retryKeycloakSync();
 }

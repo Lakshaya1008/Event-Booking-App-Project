@@ -31,4 +31,7 @@ public interface EventService {
   // Sales dashboard operations
   SalesDashboardDto getSalesDashboard(UUID organizerId, UUID eventId);
   AttendeesReportDto getAttendeesReport(UUID organizerId, UUID eventId);
+
+  /** Marks published events whose end has passed as completed, and returns how many. */
+  int autoCompleteExpiredEvents();
 }
